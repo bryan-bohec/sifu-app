@@ -229,7 +229,16 @@ export function ComposerBox({
   const nearLimit = text.length >= maxLength * 0.8;
 
   return (
-    <div className={`composer-field${disabled ? " is-disabled" : ""}`}>
+    <div
+      className={`composer-field${disabled ? " is-disabled" : ""}`}
+      // The panel reads as one input: a click on its empty parts (hint row, padding) keeps
+      // the cursor in the text instead of dropping focus.
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement).closest("button, textarea")) return;
+        e.preventDefault();
+        ref.current?.focus();
+      }}
+    >
       <textarea
         ref={ref}
         rows={1}

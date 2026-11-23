@@ -1336,6 +1336,7 @@ mark {
 .composer-field {
   display: flex;
   flex-direction: column;
+  cursor: text;
   background: var(--sheet);
   border: 1.5px solid var(--rule-strong);
   border-radius: 14px;
