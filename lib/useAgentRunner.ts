@@ -55,21 +55,21 @@ export function useAgentRunner(key: ListKey) {
         }
       };
 
+      // Navigated away (or React re-mounted) mid-stream: drop the half message so
+      // the page schedules the turn again instead of showing an empty bubble.
+      const drop = () => update((s) => ({ ...s, [key]: s[key].filter((m) => m.id !== id) }));
+
       try {
         const text = opts.request
           ? await streamAgent(opts.request, onDelta, ac.signal)
           : await streamScripted(opts.demoText ?? "", onDelta, ac.signal);
-        if (ac.signal.aborted) return;
+        if (ac.signal.aborted) return drop();
         update((s) => {
           const next = { ...s, [key]: s[key].map((m) => (m.id === id ? { ...m, text, pending: false } : m)) };
           return opts.after ? opts.after(next) : next;
         });
       } catch (e) {
-        if (ac.signal.aborted) {
-          // Navigated away mid-stream: drop the half message so it re-runs on return.
-          update((s) => ({ ...s, [key]: s[key].filter((m) => m.id !== id) }));
-          return;
-        }
+        if (ac.signal.aborted) return drop();
         setMsg(id, { pending: false, error: e instanceof Error ? e.message.slice(0, 200) : "Unknown error" });
       } finally {
         busyRef.current = false;
