@@ -58,8 +58,29 @@ export type Stage =
   | "position"
   | "debate"
   | "followup"
+  | "quiz"
   | "summary"
   | "done";
+
+/** One multiple-choice question on the course material. */
+export type QuizQuestion = {
+  id: string;
+  prompt: string;
+  options: string[];
+  /** Index of the correct option. */
+  answer: number;
+  /** Why the answer is right, with [Slide n] citations. */
+  explain: string;
+  slides: number[];
+  /** The side or concept it tests, e.g. "Epicurus". */
+  about?: string;
+};
+
+/** The post-debate quiz; answers[i] is the chosen option index, or null until checked. */
+export type Quiz = { questions: QuizQuestion[]; answers: (number | null)[] };
+
+/** What the feedback assessor sees of the quiz. */
+export type QuizResult = { prompt: string; chosen: string | null; correct: string; right: boolean };
 
 export type Session = {
   id: string;
@@ -81,6 +102,7 @@ export type Session = {
   debateStep: number;
   followup: Msg[];
   followupStep: number;
+  quiz?: Quiz;
   summary?: Summary;
   revision?: string;
   revisit?: string;

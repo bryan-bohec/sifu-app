@@ -163,6 +163,7 @@ export const STAGE_ROUTE: Record<Stage, string> = {
   position: "/position",
   debate: "/debate",
   followup: "/followup",
+  quiz: "/quiz",
   summary: "/summary",
   done: "/summary",
 };

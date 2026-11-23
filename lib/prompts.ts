@@ -1,5 +1,5 @@
 // System prompts for each agent role. Server-only.
-import type { AgentRequest, Slide, Speaker, SubjectType } from "./types";
+import type { AgentRequest, QuizResult, Slide, Speaker, SubjectType } from "./types";
 import { formatSlides, selectSlides } from "./retrieval";
 import type { ChatMessage } from "./openrouter";
 
@@ -153,8 +153,81 @@ ${schema}`,
   ];
 }
 
-export function buildAssessMessages(req: AgentRequest & { followup: AgentRequest["transcript"] }): ChatMessage[] {
+export type QuizRequest = AgentRequest & { followup: AgentRequest["transcript"] };
+
+export function buildQuizMessages(req: QuizRequest): ChatMessage[] {
+  const { ctx } = req;
+  // Pin every side's slides so the quiz can cover the opponents' views too.
+  const pinned = [
+    ...(ctx.topic?.slides ?? []),
+    ...(ctx.position?.slides ?? []),
+    ...(ctx.opponents ?? []).flatMap((o) => o.slides ?? []),
+  ];
+  const query = `${ctx.topic?.question ?? ""} ${req.transcript.map((m) => m.text).join(" ")}`;
+  const material = formatSlides(selectSlides(ctx.slides, query, pinned, 30));
+  const others = ctx.opponents?.map((o) => o.name).join(" and ") || "the other positions";
+  const schema = `{
+  "questions": [
+    {
+      "prompt": "the question, under 30 words",
+      "options": ["4 options, each under 18 words"],
+      "answer": 0,
+      "explain": "1-2 sentences on why the answer is right, citing slides like [Slide 4]",
+      "slides": [n],
+      "about": "the position or concept it tests, 1-3 words"
+    }
+  ]
+}`;
+  return [
+    {
+      role: "system",
+      content: `You are the Facilitator Agent (quiz writer) in SIFU. The student has just debated "${ctx.topic?.question}", defending ${ctx.position?.name} against ${others}, and answered follow-up questions.
+Write a short multiple-choice quiz that checks what the student now knows about the COURSE MATERIAL behind this debate.
+Rules:
+- Exactly 5 questions. Each has 4 options and exactly one correct answer; "answer" is the 0-based index of the correct option.
+- Test understanding of concepts in the material, not memory of who said what in the transcript.
+- Cover every side: about 2 questions on ${ctx.position?.name}, about 2 on ${others}, and 1 on how the positions differ or on a concept the student missed or misused in the debate or the follow-up answers.
+- Make distractors plausible: prefer statements that belong to another position in the material, or a common misreading. Never use "all of the above" or "none of the above".
+- Vary which option is correct.
+${subjectGuidance(ctx.subjectType)}
+${GROUNDING}
+Respond with JSON only:
+${schema}
+
+COURSE MATERIAL
+${material}`,
+    },
+    {
+      role: "user",
+      content: `DEBATE TRANSCRIPT
+${formatTranscript(req.transcript, req)}
+
+FOLLOW-UP Q&A
+${formatTranscript(req.followup, req)}`,
+    },
+  ];
+}
+
+export function buildAssessMessages(req: QuizRequest & { quizResults?: QuizResult[] }): ChatMessage[] {
   const material = materialFor(req, req.transcript.map((m) => m.text).join(" "));
+  // Quiz results come from the browser: cap how many and how long, like any client input.
+  const cut = (s: string) => String(s).slice(0, 300);
+  const results = (req.quizResults ?? []).slice(0, 10).map((r) => ({
+    prompt: cut(r.prompt),
+    chosen: r.chosen === null ? null : cut(r.chosen),
+    correct: cut(r.correct),
+    right: r.right === true,
+  }));
+  const quiz = results.length
+    ? `\n\nQUIZ RESULTS (multiple choice on the material, taken after the debate)\n${results
+        .map(
+          (r, i) =>
+            `${i + 1}. ${r.prompt} Student chose: ${r.chosen === null ? "(skipped)" : `"${r.chosen}"`}. ${
+              r.right ? "Correct." : `Wrong; the answer is "${r.correct}".`
+            }`,
+        )
+        .join("\n")}`
+    : "";
   const schema = `{
   "understanding": "2 sentences on what the student understood about their position, addressed as 'you'",
   "strong": [{ "point": "...", "quote": "short verbatim excerpt of the STUDENT's words", "slides": [n] }],
@@ -174,6 +247,7 @@ Rubric (1 = absent, 2 = emerging, 3 = solid, 4 = excellent):
 - counterarguments: engagement with the opponents' objections
 - material: accurate use of the course material
 If the student wrote very little, say so honestly and score low.
+If quiz results are given, use the wrong answers to inform the "missed" list (cite the relevant slide). The rubric still judges only what the student wrote.
 ${GROUNDING}
 Respond with JSON only:
 ${schema}
@@ -190,7 +264,7 @@ DEBATE TRANSCRIPT
 ${formatTranscript(req.transcript, req)}
 
 FOLLOW-UP Q&A
-${formatTranscript(req.followup, req)}`,
+${formatTranscript(req.followup, req)}${quiz}`,
     },
   ];
 }

@@ -9,7 +9,8 @@ import { agentContext, useSession } from "@/lib/session";
 import { clean, useGuard } from "@/lib/useAgentRunner";
 import { postJSON } from "@/lib/client";
 import { DEMO_SUMMARY } from "@/lib/demo";
-import type { EvidencePoint, Rubric, Summary } from "@/lib/types";
+import { quizResults, quizScore } from "@/lib/quiz";
+import type { EvidencePoint, Quiz, Rubric, Summary } from "@/lib/types";
 
 const LEVELS = ["", "Absent", "Emerging", "Solid", "Excellent"];
 const RUBRIC: { key: keyof Rubric; label: string }[] = [
@@ -47,6 +48,60 @@ function FeedbackColumn({ icon, title, children }: { icon: IconName; title: stri
   );
 }
 
+function QuizSummary({ quiz }: { quiz: Quiz }) {
+  const { correct, answered, total } = quizScore(quiz);
+  const skipped = total - answered;
+  const missed = quiz.questions
+    .map((q, i) => ({ q, a: quiz.answers[i] }))
+    .filter(({ q, a }) => a !== null && a !== undefined && a !== q.answer);
+  return (
+    <section className="sheet quiz-summary">
+      <div className="quiz-summary-head">
+        <h2 className="section-title">Quiz</h2>
+        <p>
+          {answered ? (
+            <>
+              <strong>
+                {correct} of {total}
+              </strong>{" "}
+              correct{skipped ? `, ${skipped} skipped` : ""}
+            </>
+          ) : (
+            "Skipped"
+          )}
+        </p>
+      </div>
+      <div className="meter" role="img" aria-label={`${correct} of ${total} correct`}>
+        {quiz.questions.map((q, i) => {
+          const a = quiz.answers[i];
+          return <span key={q.id} className={a === q.answer ? "on" : a === null || a === undefined ? undefined : "miss"} />;
+        })}
+      </div>
+      {missed.length > 0 ? (
+        <ul className="points">
+          {missed.map(({ q, a }) => (
+            <li key={q.id}>
+              <span className="quiz-missed-q">{q.prompt}</span>
+              <span className="quiz-missed-a">
+                You chose &ldquo;{q.options[a as number]}&rdquo;. The answer is &ldquo;{q.options[q.answer]}&rdquo;.{" "}
+                <SlideChips slides={q.slides} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="hint" style={{ marginTop: 12 }}>
+          {!answered
+            ? "You skipped the quiz."
+            : skipped
+              ? "Every question you answered was correct."
+              : "You answered every question correctly."}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function SummaryPage() {
   const router = useRouter();
   const { update } = useSession();
@@ -67,6 +122,7 @@ export default function SummaryPage() {
             ctx: agentContext(session),
             transcript: clean(session.debate),
             followup: clean(session.followup),
+            quizResults: quizResults(session.quiz),
           });
       update((s) => ({ ...s, summary, stage: s.stage === "done" ? "done" : "summary" }));
     } catch (e) {
@@ -162,6 +218,8 @@ export default function SummaryPage() {
             </table>
           </section>
 
+          {session.quiz && <QuizSummary quiz={session.quiz} />}
+
           <section className="reflection" aria-label="Your reflection">
             <div className="field">
               <label className="field-label" htmlFor="revision">
@@ -182,7 +240,7 @@ export default function SummaryPage() {
               <label className="field-label" htmlFor="revisit">
                 One concept or example to review next
               </label>
-              <p className="hint">The slides under Missed concepts are a good place to start.</p>
+              <p className="hint">Start with the slides under Missed concepts and any quiz question you missed.</p>
               <textarea
                 id="revisit"
                 className="textarea"

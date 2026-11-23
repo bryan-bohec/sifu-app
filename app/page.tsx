@@ -158,14 +158,23 @@ export default function UploadPage() {
           <span className="how-num">2</span>
           <div>
             <p className="how-title">Debate</p>
-            <p className="how-text">Defend your side over three rounds against one or two AI debaters.</p>
+            <p className="how-text">
+              Defend your side over three rounds, then answer the facilitator&apos;s two follow-up questions.
+            </p>
           </div>
         </li>
         <li>
           <span className="how-num">3</span>
           <div>
+            <p className="how-title">Quiz</p>
+            <p className="how-text">Five quick questions on the material show which concepts stuck.</p>
+          </div>
+        </li>
+        <li>
+          <span className="how-num">4</span>
+          <div>
             <p className="how-title">Reflect</p>
-            <p className="how-text">Answer two follow-up questions and get feedback linked to your slides.</p>
+            <p className="how-text">Get feedback linked to your slides and note what to revise.</p>
           </div>
         </li>
       </ol>
