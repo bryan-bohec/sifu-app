@@ -188,6 +188,91 @@ export function useAutoScroll(dep: unknown) {
 }
 
 /* ---------- Composer ---------- */
+
+/**
+ * The message box shared by typed and voice debates: one panel holding the text,
+ * optional tools (the mic), a keyboard hint, a character count near the limit,
+ * and the send button.
+ */
+export function ComposerBox({
+  text,
+  setText,
+  onSubmit,
+  disabled,
+  placeholder,
+  suggestion,
+  maxLength,
+  tools,
+}: {
+  text: string;
+  setText: (t: string) => void;
+  onSubmit: () => void;
+  disabled?: boolean;
+  placeholder: string;
+  suggestion?: string;
+  maxLength: number;
+  tools?: React.ReactNode;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight + 2, 200)}px`;
+  }, [text]);
+
+  useEffect(() => {
+    if (!disabled) ref.current?.focus();
+  }, [disabled]);
+
+  const nearLimit = text.length >= maxLength * 0.8;
+
+  return (
+    <div className={`composer-field${disabled ? " is-disabled" : ""}`}>
+      <textarea
+        ref={ref}
+        rows={1}
+        value={text}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        disabled={disabled}
+        onFocus={() => {
+          if (!text && suggestion) setText(suggestion);
+        }}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            onSubmit();
+          }
+        }}
+        aria-label="Your message"
+        aria-describedby="composer-hint"
+      />
+      <div className="composer-foot">
+        {tools}
+        <span className="composer-hint" id="composer-hint">
+          {!disabled && (
+            <>
+              <kbd>Enter</kbd> sends, <kbd>Shift</kbd> + <kbd>Enter</kbd> adds a line
+            </>
+          )}
+        </span>
+        {nearLimit && (
+          <span className="composer-count" aria-live="polite">
+            {text.length} / {maxLength}
+          </span>
+        )}
+        <button className="send-btn" onClick={onSubmit} disabled={disabled || !text.trim()}>
+          Send
+          <Icon name="send" size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Composer({
   disabled,
   onSend,
@@ -205,18 +290,6 @@ export function Composer({
   maxLength?: number;
 }) {
   const [text, setText] = useState("");
-  const ref = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight + 2, 168)}px`;
-  }, [text]);
-
-  useEffect(() => {
-    if (!disabled) ref.current?.focus();
-  }, [disabled]);
 
   const send = () => {
     const t = text.trim();
@@ -226,31 +299,15 @@ export function Composer({
   };
 
   return (
-    <div className="composer-row">
-      <textarea
-        ref={ref}
-        className="textarea"
-        rows={1}
-        value={text}
-        maxLength={maxLength}
-        placeholder={disabled ? waitingText : placeholder}
-        disabled={disabled}
-        onFocus={() => {
-          if (!text && suggestion) setText(suggestion);
-        }}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            send();
-          }
-        }}
-        aria-label="Your message"
-      />
-      <button className="btn btn-primary" onClick={send} disabled={disabled || !text.trim()}>
-        Send
-      </button>
-    </div>
+    <ComposerBox
+      text={text}
+      setText={setText}
+      onSubmit={send}
+      disabled={disabled}
+      placeholder={disabled ? waitingText : placeholder}
+      suggestion={suggestion}
+      maxLength={maxLength}
+    />
   );
 }
 

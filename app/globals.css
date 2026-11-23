@@ -2,18 +2,25 @@
  * SIFU design system.
  * Color means who: blue is you, amber is opponent A, teal is opponent B, graphite is a guide agent.
  * Highlighter yellow means "this needs you now" (your turn, the current step or round). Nothing else uses it.
- * Surfaces are flat paper: borders, not shadows. Only overlays (drawer, dialog) cast a shadow.
+ * White sheets sit on a cool blue-grey page that fades in from the top. Shadows show how
+ * close a surface is: options and fields barely lift, working sheets lift more, overlays most.
  */
 :root {
-  --page: #f4f5f2;
+  --page: #eef1f5;
+  --page-top: #e4eaf2;
   --sheet: #ffffff;
-  --sunk: #f7f8f6;
+  --sunk: #f5f7fa;
   --ink: #1b1f24;
   --ink-2: #4b535c;
-  --ink-3: #646c75;
-  --rule: #dfe2dd;
-  --rule-strong: #c9cdc7;
-  --control: #7d857e;
+  --ink-3: #5c646d;
+  --rule: #dce2e9;
+  --rule-strong: #c4ccd5;
+  --control: #7a8591;
+
+  --lift-1: 0 1px 2px rgba(22, 36, 60, 0.06), 0 1px 1px rgba(22, 36, 60, 0.03);
+  --lift-2: 0 1px 2px rgba(22, 36, 60, 0.05), 0 6px 20px rgba(22, 36, 60, 0.07);
+  --lift-3: 0 2px 6px rgba(22, 36, 60, 0.06), 0 18px 44px rgba(22, 36, 60, 0.11);
+  --focus-ring: 0 0 0 4px rgba(31, 79, 168, 0.16);
 
   --you: #1f4fa8;
   --you-hover: #183f88;
@@ -56,7 +63,12 @@ html {
 }
 body {
   margin: 0;
-  background: var(--page);
+  min-height: 100dvh;
+  background-color: var(--page);
+  background-image:
+    radial-gradient(1200px 480px at 50% -160px, rgba(31, 79, 168, 0.12), transparent 70%),
+    linear-gradient(180deg, var(--page-top) 0, var(--page) 520px);
+  background-repeat: no-repeat;
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 16px;
@@ -121,7 +133,7 @@ mark {
   z-index: 20;
   height: var(--topbar-h);
   background: var(--sheet);
-  border-bottom: 1px solid var(--rule);
+  box-shadow: 0 1px 0 var(--rule), 0 6px 18px rgba(22, 36, 60, 0.05);
 }
 .topbar-inner {
   max-width: var(--wide);
@@ -282,6 +294,7 @@ mark {
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--r-sheet);
+  box-shadow: var(--lift-2);
 }
 
 /* ---------- Buttons ---------- */
@@ -377,13 +390,15 @@ mark {
 .input,
 .textarea {
   width: 100%;
-  padding: 10px 14px;
+  padding: 11px 14px;
   background: var(--sheet);
   border: 1.5px solid var(--control);
-  border-radius: var(--r-control);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(22, 36, 60, 0.06);
   font-size: 16px;
   line-height: 1.5;
   color: var(--ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 .input::placeholder,
 .textarea::placeholder {
@@ -393,7 +408,7 @@ mark {
 .textarea:focus {
   outline: none;
   border-color: var(--you);
-  box-shadow: 0 0 0 3px var(--you-line);
+  box-shadow: var(--focus-ring);
 }
 .input:disabled,
 .textarea:disabled {
@@ -542,7 +557,7 @@ mark {
   align-items: center;
   gap: 16px;
   padding: 22px 22px;
-  background: var(--sheet);
+  background: rgba(255, 255, 255, 0.7);
   border: 2px dashed var(--control);
   border-radius: var(--r-sheet);
   transition: background-color 0.15s, border-color 0.15s;
@@ -600,6 +615,7 @@ mark {
   display: grid;
   gap: 14px;
   padding: 22px;
+  box-shadow: var(--lift-3);
 }
 .preview-q {
   padding-bottom: 14px;
@@ -800,12 +816,14 @@ mark {
   background: var(--sheet);
   border: 1.5px solid var(--rule-strong);
   border-radius: var(--r-sheet);
+  box-shadow: var(--lift-1);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
 .option:hover:not(:disabled) {
   border-color: var(--ink-2);
+  box-shadow: var(--lift-2);
 }
 .option.is-selected {
   background: var(--you-soft);
@@ -874,7 +892,8 @@ mark {
 .custom-q {
   margin-top: 6px;
   padding: 18px 20px;
-  border: 1.5px dashed var(--rule-strong);
+  background: rgba(255, 255, 255, 0.55);
+  border: 1.5px dashed var(--control);
   border-radius: var(--r-sheet);
 }
 .custom-row {
@@ -1032,6 +1051,7 @@ mark {
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--r-sheet);
+  box-shadow: var(--lift-2);
   overflow: hidden;
 }
 .transcript {
@@ -1044,8 +1064,10 @@ mark {
   padding: 24px;
   scroll-behavior: smooth;
 }
+/* The answer area is a tinted tray, so the white message box stands out in it. */
 .composer {
-  padding: 14px 24px 18px;
+  padding: 14px 20px 18px;
+  background: linear-gradient(180deg, var(--sunk), #ecf0f6);
   border-top: 1px solid var(--rule);
 }
 
@@ -1056,6 +1078,7 @@ mark {
   margin: 0;
   padding: 0;
   list-style: none;
+  background: var(--sunk);
   border-bottom: 1px solid var(--rule);
 }
 .round {
@@ -1309,44 +1332,135 @@ mark {
   color: var(--ink);
 }
 
-/* Composer */
-.composer-row {
+/* Message box: one panel with the text on top and the controls along the bottom. */
+.composer-field {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
+  flex-direction: column;
+  background: var(--sheet);
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 14px;
+  box-shadow: var(--lift-2);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-.composer-row .textarea {
+.composer-field:focus-within {
+  border-color: var(--you);
+  box-shadow: var(--focus-ring), var(--lift-2);
+}
+.composer-field.is-disabled {
+  background: rgba(255, 255, 255, 0.5);
+  border-style: dashed;
+  box-shadow: none;
+}
+.composer-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  max-height: 200px;
+  padding: 14px 16px 4px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  resize: none;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.composer-field textarea::placeholder {
+  color: var(--ink-3);
+}
+.composer-field textarea:disabled {
+  cursor: not-allowed;
+}
+.composer-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 8px 14px;
+}
+.composer-hint {
   flex: 1;
-  min-height: 46px;
-  max-height: 168px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink-3);
 }
-.composer-row .btn {
-  flex: none;
-  min-height: 46px;
+kbd {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--rule-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--sunk);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--ink-2);
 }
-.mic {
+.composer-count {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.send-btn {
   flex: none;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--you);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(22, 36, 60, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: background-color 0.15s, transform 0.1s;
+}
+.send-btn .icon {
+  transition: transform 0.15s;
+}
+.send-btn:hover:not(:disabled) {
+  background: var(--you-hover);
+}
+.send-btn:hover:not(:disabled) .icon {
+  transform: translate(2px, -2px);
+}
+.send-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.send-btn:disabled {
+  background: var(--rule);
+  color: var(--ink-3);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.mic-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
   border: 1.5px solid var(--control);
+  border-radius: 999px;
   background: var(--sheet);
   color: var(--ink);
-  display: grid;
-  place-items: center;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
 }
-.mic:hover:not(:disabled) {
+.mic-btn:hover:not(:disabled) {
   border-color: var(--you);
   color: var(--you);
 }
-.mic.on {
+.mic-btn.on {
   background: var(--danger);
   border-color: var(--danger);
   color: #fff;
   animation: pulse 1.4s infinite;
 }
-.mic:disabled {
+.mic-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -1429,10 +1543,11 @@ mark {
 .understanding {
   margin-top: 28px;
   padding: 22px 24px;
-  background: var(--sheet);
+  background: linear-gradient(90deg, var(--you-soft), var(--sheet) 70%);
   border: 1px solid var(--rule);
   border-left: 4px solid var(--you);
   border-radius: 0 var(--r-sheet) var(--r-sheet) 0;
+  box-shadow: var(--lift-2);
 }
 .understanding-text {
   max-width: 68ch;
@@ -1762,11 +1877,11 @@ mark {
   .composer {
     padding: 12px;
   }
-  .composer-row {
-    gap: 8px;
-  }
-  .composer-row .btn {
-    padding: 0 14px;
+  /* Phone keyboards have no Shift + Enter habit: hide the hint, keep it as the spacer. */
+  .composer-hint {
+    visibility: hidden;
+    white-space: nowrap;
+    overflow: hidden;
   }
   .msg,
   .msg.is-you {

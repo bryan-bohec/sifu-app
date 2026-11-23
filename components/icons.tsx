@@ -17,6 +17,7 @@ const PATHS = {
   question: ["M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z", "M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6", "M12 16.6v.3"],
   rise: ["M4 17l6-6 4 4 6-7", "M15 8h5v5"],
   volumeOff: ["M4 9.5h3.5L12 5.5v13l-4.5-4H4z", "M16 9.5l5 5", "M21 9.5l-5 5"],
+  send: ["M20.5 3.5 3.5 10.5l7 3 3 7z", "M20.5 3.5 10.5 13.5"],
 } as const;
 
 export type IconName = keyof typeof PATHS;
