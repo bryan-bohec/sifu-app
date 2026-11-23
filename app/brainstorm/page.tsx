@@ -8,7 +8,7 @@ import { clean, useAgentRunner, useGuard } from "@/lib/useAgentRunner";
 import { MAX_BRAINSTORM_TURNS, MAX_STUDENT_CHARS } from "@/lib/controller";
 import { DEMO_BRAINSTORM } from "@/lib/demo";
 
-const DEMO_DONE = "That's the end of the scripted brainstorm. Click End discussion to choose the position you will defend.";
+const DEMO_DONE = "That's the end of the scripted brainstorm. Click Choose my side to pick the position you will defend.";
 
 export default function BrainstormPage() {
   const router = useRouter();
@@ -42,43 +42,51 @@ export default function BrainstormPage() {
   const send = (text: string) =>
     update((s) => ({ ...s, brainstorm: [...s.brainstorm, { id: newId(), speaker: "you", text }] }));
 
+  const chooseSide = () => {
+    update((s) => ({ ...s, stage: "position" }));
+    router.push("/position");
+  };
+
   return (
-    <main className="page chat-page">
-      <PageHead title="Discussion" sub={`Topic: ${session.topic!.question}`}>
-        <button
-          className="btn btn-secondary"
-          onClick={() => {
-            update((s) => ({ ...s, stage: "position" }));
-            router.push("/position");
-          }}
-        >
-          End discussion
+    <main className="page chat-page" id="main">
+      <PageHead
+        question
+        title={session.topic!.question}
+        sub="Think it through with the brainstorm agent. No sides yet: say what you believe and why."
+      >
+        <button className={`btn ${limitReached || youCount >= 2 ? "btn-primary" : "btn-secondary"}`} onClick={chooseSide}>
+          Choose my side
         </button>
       </PageHead>
 
-      <div className="messages" ref={scroller}>
-        {msgs.map((m) => (
-          <MessageCard key={m.id} msg={m} onRetry={() => retry(m.id)} />
-        ))}
-      </div>
+      <div className="chat-sheet">
+        <div className="transcript" ref={scroller}>
+          {msgs.map((m) => (
+            <MessageCard key={m.id} msg={m} onRetry={() => retry(m.id)} />
+          ))}
+        </div>
 
-      <div className="composer">
-        <TurnIndicator
-          who={waiting ? "agent" : limitReached ? "none" : "you"}
-          label={
-            waiting
-              ? "Brainstorm Agent is responding…"
-              : limitReached
-                ? "You've explored this enough — click End discussion to choose your position."
-                : "Your turn — share what you think and why. When you're ready, click End discussion."
-          }
-        />
-        <Composer
-          disabled={waiting || limitReached}
-          onSend={send}
-          maxLength={MAX_STUDENT_CHARS}
-          suggestion={session.demo ? DEMO_BRAINSTORM.you[youCount] : undefined}
-        />
+        <div className="composer">
+          <TurnIndicator
+            who={waiting ? "agent" : limitReached ? "none" : "you"}
+            label={waiting ? "The brainstorm agent is answering" : limitReached ? "That's plenty of preparation." : "Your turn"}
+            detail={
+              waiting
+                ? undefined
+                : limitReached
+                  ? "Choose your side to start the debate."
+                  : "Share what you think and why. Choose your side whenever you're ready."
+            }
+          />
+          <Composer
+            disabled={waiting || limitReached}
+            onSend={send}
+            maxLength={MAX_STUDENT_CHARS}
+            placeholder="Write what you think"
+            waitingText={limitReached ? "Brainstorm finished" : "Wait for your turn"}
+            suggestion={session.demo ? DEMO_BRAINSTORM.you[youCount] : undefined}
+          />
+        </div>
       </div>
     </main>
   );

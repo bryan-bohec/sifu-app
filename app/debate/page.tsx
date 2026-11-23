@@ -2,13 +2,25 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Composer, Confirm, MessageCard, PageHead, RoundStepper, TurnIndicator, useAutoScroll } from "@/components/ui";
+import {
+  Avatar,
+  Composer,
+  Confirm,
+  MessageCard,
+  PageHead,
+  RoundTracker,
+  speakerInfo,
+  TurnIndicator,
+  useAutoScroll,
+} from "@/components/ui";
 import { VoiceComposer } from "@/components/VoiceComposer";
+import { Icon } from "@/components/icons";
 import { agentContext, newId, useSession } from "@/lib/session";
 import { clean, useAgentRunner, useGuard } from "@/lib/useAgentRunner";
 import { debateSchedule, MAX_STUDENT_CHARS, ROUND_NAMES } from "@/lib/controller";
 import { useVoice } from "@/lib/voice";
 import { DEMO_DEBATE } from "@/lib/demo";
+import type { Speaker } from "@/lib/types";
 
 export default function DebatePage() {
   const router = useRouter();
@@ -81,7 +93,6 @@ export default function DebatePage() {
 
   if (!session) return null;
   const round = (turn?.round ?? 3) as 1 | 2 | 3;
-  const oneOnOne = opponents.length === 1;
 
   function goReflect() {
     voice.stopSpeaking();
@@ -96,103 +107,126 @@ export default function DebatePage() {
       debateStep: s.debateStep + 1,
     }));
 
-  const nameOf = (sp: string) =>
-    sp === "agentA"
-      ? `${oneOnOne ? "Debate Agent" : "Debate Agent A"} (${opponents[0]?.name})`
-      : `Debate Agent B (${opponents[1]?.name})`;
+  const nameOf = (sp: Speaker) => speakerInfo(sp, session).name;
   const next = schedule[step + 1];
   const speakingNow = voiceMode && !!voice.speaking;
+  const you = speakerInfo("you", session);
+  const task =
+    round === 1
+      ? `state your opening argument for ${session.position!.name}.`
+      : round === 2
+        ? "answer the challenge above."
+        : "give your final argument: keep, qualify or revise your position.";
+  const instruction = voiceMode ? `Tap the mic and ${task}` : task[0].toUpperCase() + task.slice(1);
 
-  const cue = finished
-    ? { who: "none" as const, label: "Debate complete — opening your follow-up questions…" }
+  const cue: { who: "you" | "agent" | "none"; label: string; detail?: string } = finished
+    ? { who: "none", label: "The debate is over.", detail: "Opening your follow-up questions." }
     : hasError
-      ? { who: "none" as const, label: "A reply failed. Use Retry on the message to continue." }
+      ? { who: "none", label: "A reply didn't arrive.", detail: "Use Try again on that message to continue." }
       : agentTurn
-        ? { who: "agent" as const, label: `${nameOf(turn.speaker)} is responding…` }
+        ? { who: "agent", label: `${nameOf(turn.speaker)} is answering` }
         : speakingNow
-          ? { who: "agent" as const, label: `${nameOf(voice.speaking!)} is speaking — your turn is next.` }
+          ? { who: "agent", label: `${nameOf(voice.speaking!)} is speaking`, detail: "Your turn comes next." }
           : {
-              who: "you" as const,
-              label: `Your turn — ${voiceMode ? "tap the mic and " : ""}${
-                round === 1
-                  ? `state your opening argument for ${session.position!.name}.`
-                  : round === 2
-                    ? "answer the challenge above."
-                    : "give your final argument: keep, qualify or revise your position."
-              }${next ? ` Next: ${nameOf(next.speaker)}.` : " This is the last turn."}`,
+              who: "you",
+              label: "Your turn",
+              detail: `${instruction} ${next ? `${nameOf(next.speaker)} answers next.` : "This is the last turn."}`,
             };
 
   const inputDisabled = finished || agentTurn || busy || hasError || speakingNow;
 
   return (
-    <main className="page chat-page">
-      <PageHead title="Debate" sub={`Topic: ${session.topic!.question}`} />
-      <div className="chat-meta">
-        <span className="your-position">
-          Your position: {session.position!.name}
-          <span className="muted" style={{ fontWeight: 400 }}>
-            {" "}
-            vs {opponents.map((o) => o.name).join(" & ")}
-          </span>
-        </span>
-        <div className="page-actions">
-          {voiceMode && (
-            <span className="voice-badge">
-              🎙️ Voice mode
-              {voice.speaking && (
-                <button className="btn-link" style={{ marginLeft: 8 }} onClick={voice.stopSpeaking}>
-                  Skip audio
-                </button>
-              )}
-            </span>
-          )}
-          <span className="round-label">{finished ? "Debate complete" : `Round ${round}: ${ROUND_NAMES[round]}`}</span>
-          <button className="btn btn-primary" onClick={() => (finished ? goReflect() : setConfirming(true))}>
-            End debate
+    <main className="page chat-page" id="main">
+      <PageHead question title={session.topic!.question}>
+        {finished ? (
+          <button className="btn btn-primary" onClick={goReflect}>
+            Go to follow-up questions
           </button>
-        </div>
-      </div>
-      <RoundStepper round={round} finished={finished} opponents={opponents.length} />
-
-      <div className="messages" ref={scroller}>
-        {msgs.map((m, i) => (
-          <Fragment key={m.id}>
-            {m.round && m.round !== msgs[i - 1]?.round && (
-              <div className="round-divider">
-                Round {m.round}: {ROUND_NAMES[m.round as 1 | 2 | 3]}
-              </div>
-            )}
-            <MessageCard msg={m} onRetry={() => retry(m.id)} highlight={speakingId === m.id} />
-          </Fragment>
-        ))}
-      </div>
-
-      <div className="composer">
-        <TurnIndicator who={cue.who} label={cue.label} />
-        {voiceMode ? (
-          <VoiceComposer
-            voice={voice}
-            disabled={inputDisabled}
-            onSend={send}
-            maxLength={MAX_STUDENT_CHARS}
-            suggestion={session.demo ? DEMO_DEBATE[step] : undefined}
-          />
         ) : (
-          <Composer
-            disabled={inputDisabled}
-            onSend={send}
-            maxLength={MAX_STUDENT_CHARS}
-            placeholder="Type your argument…"
-            suggestion={session.demo ? DEMO_DEBATE[step] : undefined}
-          />
+          <button className="btn btn-quiet" onClick={() => setConfirming(true)}>
+            End debate early
+          </button>
         )}
+      </PageHead>
+
+      <div className="chat-bar">
+        <ul className="sides" aria-label="Who is debating">
+          <li className="side you">
+            <Avatar info={you} small />
+            <span className="side-name">{session.position!.name}</span>
+            <span className="side-role">You</span>
+          </li>
+          <li className="vs" aria-hidden>
+            vs
+          </li>
+          {opponents.map((o, i) => {
+            const info = speakerInfo(i === 0 ? "agentA" : "agentB", session);
+            return (
+              <li key={o.name} className={`side ${info.tone}`}>
+                <Avatar info={info} small />
+                <span className="side-name">{o.name}</span>
+                <span className="side-role">{info.role}</span>
+              </li>
+            );
+          })}
+        </ul>
+        {voiceMode && (
+          <span className="voice-badge">
+            <Icon name="mic" size={18} />
+            Voice debate
+            {voice.speaking && (
+              <button className="btn btn-quiet btn-sm" onClick={voice.stopSpeaking}>
+                <Icon name="volumeOff" size={16} />
+                Skip audio
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+
+      <div className="chat-sheet">
+        <RoundTracker schedule={schedule} step={step} />
+        <div className="transcript" ref={scroller}>
+          {msgs.map((m, i) => (
+            <Fragment key={m.id}>
+              {m.round && m.round !== msgs[i - 1]?.round && (
+                <p className="round-divider">
+                  Round {m.round}: {ROUND_NAMES[m.round as 1 | 2 | 3]}
+                </p>
+              )}
+              <MessageCard msg={m} onRetry={() => retry(m.id)} highlight={speakingId === m.id} />
+            </Fragment>
+          ))}
+        </div>
+
+        <div className="composer">
+          <TurnIndicator who={cue.who} label={cue.label} detail={cue.detail} />
+          {finished ? null : voiceMode ? (
+            <VoiceComposer
+              voice={voice}
+              disabled={inputDisabled}
+              onSend={send}
+              maxLength={MAX_STUDENT_CHARS}
+              suggestion={session.demo ? DEMO_DEBATE[step] : undefined}
+            />
+          ) : (
+            <Composer
+              disabled={inputDisabled}
+              onSend={send}
+              maxLength={MAX_STUDENT_CHARS}
+              placeholder="Write your argument"
+              suggestion={session.demo ? DEMO_DEBATE[step] : undefined}
+            />
+          )}
+        </div>
       </div>
 
       {confirming && (
         <Confirm
-          title="End the debate early?"
-          body={`You're in Round ${round} of 3. Your feedback will only cover the arguments made so far.`}
+          title="End the debate now?"
+          body={`You're in round ${round} of 3. Your feedback will only cover the arguments you've made so far.`}
           confirmLabel="End debate"
+          cancelLabel="Keep debating"
           onCancel={() => setConfirming(false)}
           onConfirm={goReflect}
         />

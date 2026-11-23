@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHead } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import { agentContext, useSession } from "@/lib/session";
 import { useGuard } from "@/lib/useAgentRunner";
 import { takePendingFile } from "@/lib/pendingFile";
@@ -34,12 +35,12 @@ export default function AnalyzePage() {
         let material: Material | undefined = session.material;
         if (!material) {
           const file = takePendingFile();
-          if (!file) throw new Error("The upload was interrupted. Please choose your file again.");
+          if (!file) throw new Error("The upload was interrupted. Go back and choose your file again.");
           const form = new FormData();
           form.append("file", file);
           const res = await fetch("/api/parse", { method: "POST", body: form });
           const j = await res.json();
-          if (!res.ok) throw new Error(j.error || "Could not read the file.");
+          if (!res.ok) throw new Error(j.error || "This file couldn't be read.");
           material = j as Material;
           update((s) => ({ ...s, material }));
         }
@@ -57,7 +58,7 @@ export default function AnalyzePage() {
         }
         setPhase("done");
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Something went wrong.");
+        setError(e instanceof Error ? e.message : "Something went wrong while reading your slides.");
         setPhase("error");
       }
     })();
@@ -67,48 +68,79 @@ export default function AnalyzePage() {
   const m = session.material;
   const unit = m?.kind === "pdf" ? "pages" : "slides";
   const ctx = agentContext(session);
+  const failedAt: Phase | null = phase === "error" ? (m ? "analyzing" : "parsing") : null;
+
+  const stepState = (s: "parsing" | "analyzing") => {
+    if (failedAt === s) return "failed";
+    if (phase === "done" || (s === "parsing" && (phase === "analyzing" || failedAt === "analyzing"))) return "done";
+    if (phase === s) return "now";
+    return "todo";
+  };
+
+  const steps = [
+    { key: "parsing" as const, label: m ? `Read ${ctx.slides.length} ${unit}` : `Read the text on your ${unit}` },
+    { key: "analyzing" as const, label: "Find questions your material can support" },
+  ];
 
   return (
-    <main className="page">
-      <PageHead title="Preparing your debate." sub="Your facilitator is reviewing the uploaded slides." />
+    <main className="page" id="main">
+      <div className="column">
+        <PageHead
+          title={phase === "done" ? "Your slides are ready" : "Reading your slides"}
+          sub="SIFU looks for questions where your course material supports more than one answer."
+        />
 
-      <div className="card file-card">
-        <div className="name">{m?.fileName ?? "Reading your file…"}</div>
-        <div className="meta">
-          {m ? `${ctx.slides.length} ${unit} · uploaded successfully` : "Extracting text…"}
-          {session.course ? ` · ${session.course}` : ""}
-        </div>
+        <section className="sheet analyze" aria-live="polite">
+          <div className="file-row">
+            <span className="file-row-icon">
+              <Icon name="file" size={22} />
+            </span>
+            <div>
+              <p className="file-row-name">{m?.fileName ?? "Your file"}</p>
+              <p className="file-row-meta">{session.course ?? (m ? `${ctx.slides.length} ${unit}` : "Uploading")}</p>
+            </div>
+          </div>
+
+          <ol className="checklist">
+            {steps.map((s) => {
+              const state = stepState(s.key);
+              return (
+                <li key={s.key} className={state === "failed" ? "todo" : state}>
+                  <span className="check-icon">
+                    {state === "done" && <Icon name="check" size={16} />}
+                    {state === "failed" && <Icon name="x" size={16} />}
+                  </span>
+                  {s.label}
+                </li>
+              );
+            })}
+          </ol>
+
+          {phase === "done" && (
+            <div className="analyze-end">
+              <p>
+                Found <strong>{session.topics?.length} questions</strong> to debate.
+              </p>
+              <button className="btn btn-primary" onClick={() => router.push("/topics")}>
+                See the questions
+              </button>
+            </div>
+          )}
+
+          {phase === "error" && (
+            <div className="analyze-end">
+              <div className="alert alert-error" role="alert">
+                <Icon name="alert" size={18} />
+                {error}
+              </div>
+              <button className="btn btn-secondary" onClick={() => router.push("/")}>
+                <Icon name="arrowLeft" size={16} />
+                Choose another file
+              </button>
+            </div>
+          )}
+        </section>
       </div>
-
-      {phase === "done" ? (
-        <>
-          <p className="done-title">Analysis Finished!</p>
-          <p className="center muted" style={{ fontSize: 14 }}>
-            {session.topics?.length} debate topics found in your material.
-          </p>
-          <div className="bottom-actions">
-            <button className="btn btn-primary" onClick={() => router.push("/topics")}>
-              View topics →
-            </button>
-          </div>
-        </>
-      ) : phase === "error" ? (
-        <>
-          <div className="alert alert-error">{error}</div>
-          <div className="bottom-actions" style={{ maxWidth: 640, margin: "24px auto 0" }}>
-            <button className="btn btn-primary" onClick={() => router.push("/")}>
-              ← Choose another file
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="progress">
-          <div className="progress-track">
-            <div className="progress-bar" style={{ width: phase === "parsing" ? "30%" : "75%" }} />
-          </div>
-          {phase === "parsing" ? "Extracting text from your material…" : "Facilitator Agent is analyzing…"}
-        </div>
-      )}
     </main>
   );
 }

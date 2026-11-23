@@ -2,6 +2,7 @@
 
 import { createContext, Fragment, useCallback, useContext, useEffect, useState } from "react";
 import { useSession } from "@/lib/session";
+import { Icon } from "./icons";
 
 type Ctx = { open: (n: number) => void; exists: (n: number) => boolean };
 const SlidesContext = createContext<Ctx>({ open: () => {}, exists: () => false });
@@ -34,25 +35,32 @@ export function SlidesProvider({ children }: { children: React.ReactNode }) {
       {current !== null && material && (
         <>
           <div className="drawer-backdrop" onClick={() => setCurrent(null)} />
-          <aside className="drawer" role="dialog" aria-label={`${unit} ${current}`}>
+          <aside className="drawer" role="dialog" aria-label={`${unit} ${current} of ${total}`}>
             <div className="drawer-head">
               <div>
-                <div className="file">{material.fileName}</div>
-                <h3>
-                  {unit} {current} <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>of {total}</span>
-                </h3>
+                <p className="drawer-file">
+                  <Icon name="slides" size={16} />
+                  {material.fileName}
+                </p>
+                <h2 className="drawer-title">
+                  {unit} {current} <span className="drawer-total">of {total}</span>
+                </h2>
               </div>
-              <button className="btn btn-secondary btn-sm" onClick={() => setCurrent(null)}>
-                Close
+              <button className="icon-btn" onClick={() => setCurrent(null)} aria-label="Close" autoFocus>
+                <Icon name="x" />
               </button>
             </div>
-            <div className="drawer-body">{slide?.text || <span className="muted">(No text on this {unit.toLowerCase()})</span>}</div>
+            <div className="drawer-body">
+              {slide?.text || <span className="muted">This {unit.toLowerCase()} has no text.</span>}
+            </div>
             <div className="drawer-nav">
               <button className="btn btn-secondary btn-sm" disabled={current <= 1} onClick={() => setCurrent(current - 1)}>
-                ← Previous
+                <Icon name="arrowLeft" size={16} />
+                Previous
               </button>
               <button className="btn btn-secondary btn-sm" disabled={current >= total} onClick={() => setCurrent(current + 1)}>
-                Next →
+                Next
+                <Icon name="arrowRight" size={16} />
               </button>
             </div>
           </aside>
@@ -66,9 +74,10 @@ export function SlideChip({ n }: { n: number }) {
   const { open, exists } = useContext(SlidesContext);
   const { session } = useSession();
   if (!exists(n)) return null;
-  const unit = session?.material?.kind === "pdf" ? "p." : "Slide";
+  const pdf = session?.material?.kind === "pdf";
+  const unit = pdf ? "p." : "Slide";
   return (
-    <button type="button" className="chip" onClick={() => open(n)} title="Open in course material">
+    <button type="button" className="chip" onClick={() => open(n)} title={`Read ${pdf ? "page" : "slide"} ${n} of your material`}>
       {unit} {n}
     </button>
   );

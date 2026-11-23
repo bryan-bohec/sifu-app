@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { useVoice } from "@/lib/voice";
+import { Icon } from "./icons";
 
 /**
  * Voice input: tap the mic, speak, tap again to stop. The transcript lands in an
@@ -13,12 +14,14 @@ export function VoiceComposer({
   onSend,
   suggestion,
   maxLength = 1500,
+  waitingText = "Wait for your turn",
 }: {
   voice: ReturnType<typeof useVoice>;
   disabled?: boolean;
   onSend: (text: string) => void;
   suggestion?: string;
   maxLength?: number;
+  waitingText?: string;
 }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -28,7 +31,7 @@ export function VoiceComposer({
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight + 2, 160)}px`;
+    el.style.height = `${Math.min(el.scrollHeight + 2, 168)}px`;
   }, [text]);
 
   // If the turn ends (e.g. agent starts) while recording, stop the mic.
@@ -56,7 +59,7 @@ export function VoiceComposer({
           aria-pressed={listening}
           title={listening ? "Stop recording" : "Tap and speak your argument"}
         >
-          {listening ? <span className="mic-stop" /> : <MicIcon />}
+          {listening ? <span className="mic-stop" /> : <Icon name="mic" size={22} />}
         </button>
         <textarea
           ref={ref}
@@ -65,9 +68,7 @@ export function VoiceComposer({
           value={text}
           maxLength={maxLength}
           disabled={disabled}
-          placeholder={
-            disabled ? "Wait for your turn…" : listening ? "Listening… speak your argument" : "Tap the mic and speak — or type here"
-          }
+          placeholder={disabled ? waitingText : listening ? "Listening. Speak your argument" : "Tap the mic and speak, or type here"}
           onFocus={() => {
             if (!text && suggestion) setText(suggestion);
           }}
@@ -84,17 +85,11 @@ export function VoiceComposer({
           Send
         </button>
       </div>
-      {error && <div className="voice-error">{error}</div>}
+      {error && (
+        <p className="voice-error" role="alert">
+          {error}
+        </p>
+      )}
     </>
-  );
-}
-
-function MicIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="9" y="2" width="6" height="12" rx="3" />
-      <path d="M5 10v1a7 7 0 0 0 14 0v-1" />
-      <line x1="12" y1="18" x2="12" y2="22" />
-    </svg>
   );
 }

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session";
-import { ROUND_NAMES, turnOrder } from "@/lib/controller";
+import { ROUND_NAMES, type Turn } from "@/lib/controller";
 import type { Msg, Session, Speaker } from "@/lib/types";
 import { RichText } from "./Slides";
+import { Icon, type IconName } from "./icons";
 
 /* ---------- Live/demo status ---------- */
 let statusCache: Promise<{ live: boolean; model: string }> | null = null;
@@ -33,27 +34,38 @@ export function TopBar() {
   const pathname = usePathname();
   const stage = session?.stage;
   const inFlow = pathname !== "/" && stage && stage !== "upload" && stage !== "analyze";
+  const current = inFlow ? STEPS.findIndex((s) => s.stages.includes(stage!)) : -1;
+
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <Link href="/" className="logo">
-          SIFU
+        <Link href="/" className="brand" aria-label="SIFU home">
+          <span className="brand-word">SIFU</span>
         </Link>
         {inFlow && (
-          <nav className="steps" aria-label="Progress">
+          <ol className="flow" aria-label="Progress">
             {STEPS.map((s, i) => (
-              <span key={s.label} className={s.stages.includes(stage!) ? "on" : ""}>
-                {i > 0 && <span style={{ margin: "0 6px" }}>›</span>}
-                {s.label}
-              </span>
+              <li
+                key={s.label}
+                className={i < current ? "done" : i === current ? "current" : undefined}
+                aria-current={i === current ? "step" : undefined}
+              >
+                <span className="flow-num" aria-hidden>
+                  {i < current ? <Icon name="check" size={14} /> : i + 1}
+                </span>
+                <span className="flow-label">{s.label}</span>
+              </li>
             ))}
-          </nav>
+          </ol>
         )}
         {session?.demo && pathname !== "/" ? (
-          <span className="mode-badge demo">Demo · scripted DP3 scenario</span>
+          <span className="status demo" title="A scripted scenario that runs without AI agents">
+            Demo
+          </span>
         ) : status ? (
-          <span className="mode-badge" title={status.model}>
-            {status.live ? `Live agents · ${status.model}` : "Live agents off"}
+          <span className={`status ${status.live ? "live" : ""}`} title={status.live ? status.model : undefined}>
+            <span className="status-dot" aria-hidden />
+            {status.live ? "AI agents on" : "AI agents off"}
           </span>
         ) : null}
       </div>
@@ -64,16 +76,19 @@ export function TopBar() {
 export function PageHead({
   title,
   sub,
+  question,
   children,
 }: {
   title: string;
   sub?: React.ReactNode;
+  /** Set the title as the debate question (serif). */
+  question?: boolean;
   children?: React.ReactNode;
 }) {
   return (
     <div className="page-head">
-      <div>
-        <h1 className="page-title">{title}</h1>
+      <div className="page-head-text">
+        <h1 className={question ? "page-title is-question" : "page-title"}>{title}</h1>
         {sub && <p className="page-sub">{sub}</p>}
       </div>
       {children && <div className="page-actions">{children}</div>}
@@ -81,24 +96,36 @@ export function PageHead({
   );
 }
 
-/* ---------- Messages ---------- */
-export function speakerInfo(sp: Speaker, s: Session | null): { name: string; letter: string; cls: string } {
+/* ---------- Speakers ---------- */
+export type Tone = "you" | "a" | "b" | "guide";
+
+type SpeakerInfo = { name: string; role?: string; letter?: string; icon?: IconName; tone: Tone };
+
+export function speakerInfo(sp: Speaker, s: Session | null): SpeakerInfo {
+  const solo = (s?.opponents?.length ?? 2) === 1;
   switch (sp) {
     case "you":
-      return { name: "You", letter: "Y", cls: "you" };
+      return { name: "You", role: s?.position?.name, letter: "Y", tone: "you" };
     case "brainstorm":
-      return { name: "Brainstorm Agent", letter: "B", cls: "" };
+      return { name: "Brainstorm agent", icon: "bulb", tone: "guide" };
     case "facilitator":
-      return { name: "Facilitator Agent", letter: "F", cls: "" };
+      return { name: "Facilitator", icon: "question", tone: "guide" };
     case "agentA":
-      return (s?.opponents?.length ?? 2) === 1
-        ? { name: `Debate Agent: ${s?.opponents?.[0]?.name ?? ""}`, letter: "D", cls: "" }
-        : { name: `Debate Agent A: ${s?.opponents?.[0]?.name ?? ""}`, letter: "A", cls: "" };
+      return { name: s?.opponents?.[0]?.name ?? "Opponent", role: solo ? "Opponent" : "Opponent A", letter: "A", tone: "a" };
     case "agentB":
-      return { name: `Debate Agent B: ${s?.opponents?.[1]?.name ?? ""}`, letter: "B", cls: "b" };
+      return { name: s?.opponents?.[1]?.name ?? "Opponent", role: "Opponent B", letter: "B", tone: "b" };
   }
 }
 
+export function Avatar({ info, small }: { info: SpeakerInfo; small?: boolean }) {
+  return (
+    <span className={`avatar ${info.tone}${small ? " sm" : ""}`} aria-hidden>
+      {info.icon ? <Icon name={info.icon} size={small ? 14 : 17} /> : info.letter}
+    </span>
+  );
+}
+
+/* ---------- Messages ---------- */
 export function MessageCard({
   msg,
   onRetry,
@@ -114,25 +141,30 @@ export function MessageCard({
   const info = speakerInfo(msg.speaker, session);
   const isYou = msg.speaker === "you";
   return (
-    <div className={`card msg ${isYou ? "you" : "agent"}${highlight ? " speaking" : ""}`}>
-      <div className={`avatar ${info.cls}`}>{info.letter}</div>
+    <article className={`msg ${info.tone}${isYou ? " is-you" : ""}${highlight ? " is-speaking" : ""}`}>
+      <Avatar info={info} />
       <div className="msg-body">
-        <div className="msg-name">
-          {info.name}
-          {tag && <span className="round-tag">{tag}</span>}
-        </div>
+        <header className="msg-head">
+          <span className="msg-name">{info.name}</span>
+          {info.role && <span className="msg-role">{info.role}</span>}
+          {tag && <span className="msg-tag">{tag}</span>}
+          {highlight && <span className="msg-tag">Speaking</span>}
+        </header>
         {msg.error ? (
-          <div className="msg-error">
-            {msg.text ? <span>{msg.text}</span> : null}
-            <span>Couldn&apos;t get a reply: {msg.error}</span>
+          <div className="msg-error" role="alert">
+            {msg.text ? <p className="msg-text">{msg.text}</p> : null}
+            <p>
+              <Icon name="alert" size={16} /> No reply came back: {msg.error}
+            </p>
             {onRetry && (
               <button className="btn btn-secondary btn-sm" onClick={onRetry}>
-                Retry
+                <Icon name="retry" size={16} />
+                Try again
               </button>
             )}
           </div>
         ) : msg.pending && !msg.text ? (
-          <div className="msg-text typing" aria-label="Typing">
+          <div className="typing" aria-label={`${info.name} is writing`}>
             <span />
             <span />
             <span />
@@ -141,7 +173,7 @@ export function MessageCard({
           <div className="msg-text">{isYou ? msg.text : <RichText text={msg.text} />}</div>
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -159,13 +191,16 @@ export function useAutoScroll(dep: unknown) {
 export function Composer({
   disabled,
   onSend,
-  placeholder = "Type something…",
+  placeholder = "Write your answer",
+  waitingText = "Wait for your turn",
   suggestion,
   maxLength = 1500,
 }: {
   disabled?: boolean;
   onSend: (text: string) => void;
   placeholder?: string;
+  /** Placeholder while the input is disabled. */
+  waitingText?: string;
   suggestion?: string;
   maxLength?: number;
 }) {
@@ -176,7 +211,7 @@ export function Composer({
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight + 2, 160)}px`;
+    el.style.height = `${Math.min(el.scrollHeight + 2, 168)}px`;
   }, [text]);
 
   useEffect(() => {
@@ -198,7 +233,7 @@ export function Composer({
         rows={1}
         value={text}
         maxLength={maxLength}
-        placeholder={disabled ? "Wait for your turn…" : placeholder}
+        placeholder={disabled ? waitingText : placeholder}
         disabled={disabled}
         onFocus={() => {
           if (!text && suggestion) setText(suggestion);
@@ -219,51 +254,109 @@ export function Composer({
   );
 }
 
-/* ---------- Turn cue + round stepper ---------- */
-export function TurnIndicator({ who, label }: { who: "you" | "agent" | "none"; label: string }) {
+/* ---------- Turn cue + round tracker ---------- */
+export function TurnIndicator({
+  who,
+  label,
+  detail,
+}: {
+  who: "you" | "agent" | "none";
+  label: string;
+  detail?: string;
+}) {
   return (
-    <div className={`turn ${who}`} aria-live="polite">
-      {who !== "none" && <span className="dot" />}
-      {label}
+    <div className={`turn turn-${who}`} aria-live="polite">
+      {who === "you" ? (
+        <mark className="turn-mark" key={detail}>
+          {label}
+        </mark>
+      ) : (
+        <span className="turn-label">
+          {who === "agent" && <span className="turn-pulse" aria-hidden />}
+          {label}
+        </span>
+      )}
+      {detail && <span className="turn-detail">{detail}</span>}
     </div>
   );
 }
 
-export function RoundStepper({ round, finished, opponents }: { round: 1 | 2 | 3; finished?: boolean; opponents: number }) {
+/** Three rounds; inside each, the speaking order with the current turn marked. */
+export function RoundTracker({ schedule, step }: { schedule: Turn[]; step: number }) {
+  const { session } = useSession();
+  const now = schedule[step];
+  const round = now?.round ?? 4;
   return (
-    <div className="stepper" aria-label="Debate rounds">
-      {([1, 2, 3] as const).map((r) => (
-        <div key={r} className={`seg ${finished || r < round ? "done" : r === round ? "active" : ""}`}>
-          Round {r}: {ROUND_NAMES[r]}
-          {r === round && !finished && <span className="turn-order">· {turnOrder(opponents, r)}</span>}
-        </div>
-      ))}
-    </div>
+    <ol className="rounds" aria-label="Debate rounds">
+      {([1, 2, 3] as const).map((r) => {
+        const state = r < round ? "done" : r === round ? "current" : "todo";
+        const turns = schedule.map((t, i) => ({ ...t, i })).filter((t) => t.round === r);
+        return (
+          <li key={r} className={`round ${state}`} aria-current={state === "current" ? "step" : undefined}>
+            <span className="round-label">
+              <span className="round-num">Round {r}</span>
+              <span className="round-name">{ROUND_NAMES[r]}</span>
+            </span>
+            <span className="round-turns">
+              {turns.map((t) => {
+                const info = speakerInfo(t.speaker, session);
+                const when = t.i < step ? "past" : t.i === step ? "now" : "next";
+                return (
+                  <span
+                    key={t.i}
+                    className={`turn-chip ${info.tone} ${when}`}
+                    title={`${info.role ? `${info.name} (${info.role})` : info.name}${when === "now" ? ", speaking now" : ""}`}
+                  >
+                    {info.letter}
+                  </span>
+                );
+              })}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-/* ---------- Confirm modal ---------- */
+/* ---------- Confirm dialog ---------- */
 export function Confirm({
   title,
   body,
   confirmLabel,
+  cancelLabel = "Keep going",
   onConfirm,
   onCancel,
 }: {
   title: string;
   body: string;
   confirmLabel: string;
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
   return (
     <div className="modal-backdrop" onClick={onCancel}>
-      <div className="card modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <h3>{title}</h3>
-        <p>{body}</p>
-        <div className="bottom-actions" style={{ marginTop: 20 }}>
-          <button className="btn btn-secondary" onClick={onCancel}>
-            Keep going
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="modal-title" className="modal-title">
+          {title}
+        </h2>
+        <p className="modal-body">{body}</p>
+        <div className="modal-actions">
+          <button className="btn btn-secondary" onClick={onCancel} autoFocus>
+            {cancelLabel}
           </button>
           <button className="btn btn-primary" onClick={onConfirm}>
             {confirmLabel}
