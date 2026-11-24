@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHead } from "@/components/ui";
 import { SlideChips } from "@/components/Slides";
+import { Icon } from "@/components/icons";
 import { useSession } from "@/lib/session";
 import { useGuard } from "@/lib/useAgentRunner";
 import { DEMO_REASON } from "@/lib/demo";
@@ -30,7 +31,8 @@ export default function PositionPage() {
   const pick = chosen ?? session.position?.name ?? null;
   const why = reason ?? session.reason ?? "";
   const debateMode = mode ?? session.debateMode ?? "chat";
-  const ok = !!pick && why.trim().length >= MIN_REASON;
+  const missing = Math.max(0, MIN_REASON - why.trim().length);
+  const ok = !!pick && missing === 0;
   const opponentNames = positions.filter((p) => p.name !== pick).map((p) => p.name);
 
   const start = () => {
@@ -44,92 +46,119 @@ export default function PositionPage() {
       reason: why.trim(),
       debateMode: debateMode === "voice" && voiceOk ? "voice" : "chat",
       stage: "debate",
-      ...(changed ? { debate: [], debateStep: 0, followup: [], followupStep: 0, summary: undefined } : {}),
+      ...(changed ? { debate: [], debateStep: 0, followup: [], followupStep: 0, quiz: undefined, summary: undefined } : {}),
     }));
     router.push("/debate");
   };
 
   return (
-    <main className="page">
-      <PageHead title="Choose a position" sub={`Topic: ${session.topic!.question}`} />
+    <main className="page" id="main">
+      <PageHead question title={session.topic!.question} sub="Choose the side you'll defend. The other sides become your opponents." />
 
-      <p className="position-prompt">Select the position you will defend.</p>
-      <div className="positions" role="radiogroup" style={{ "--cols": positions.length } as React.CSSProperties}>
-        {positions.map((p) => (
-          <div className="position-opt" key={p.name}>
-            <button
+      <div
+        className="side-grid"
+        role="radiogroup"
+        aria-label="Sides"
+        style={{ "--cols": positions.length } as React.CSSProperties}
+      >
+        {positions.map((p) => {
+          const checked = pick === p.name;
+          return (
+            <div
+              key={p.name}
               role="radio"
-              aria-checked={pick === p.name}
-              className={`btn btn-primary ${pick && pick !== p.name ? "unselected" : ""}`}
+              tabIndex={0}
+              aria-checked={checked}
+              className={`option side-option${checked ? " is-selected" : ""}`}
               onClick={() => setChosen(p.name)}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setChosen(p.name))}
             >
-              {pick === p.name ? "✓ " : ""}
-              {p.name}
-            </button>
-            <div className="summary">
-              {p.summary} <SlideChips slides={p.slides} />
+              <span className="side-option-head">
+                <span className="radio" aria-hidden />
+                <span className="side-option-name">{p.name}</span>
+              </span>
+              <span className="side-option-summary">{p.summary}</span>
+              {p.slides.length > 0 && (
+                <span onClick={(e) => e.stopPropagation()}>
+                  <SlideChips slides={p.slides} />
+                </span>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {pick && (
-        <div className="reason">
-          <label className="field-label" htmlFor="reason">
-            In your own words: why do you hold this position?
-          </label>
-          <textarea
-            id="reason"
-            className="textarea"
-            rows={3}
-            maxLength={600}
-            value={why}
-            placeholder="State your position and at least one reason for it…"
-            onFocus={() => session.demo && !why && setReason(DEMO_REASON)}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <div className="hint">
-            You&apos;ll defend this against {opponentNames.join(" and ")}
-            {opponentNames.length === 1 ? " in a one-on-one debate" : ""}. Writing your reason first lets you check
-            later whether the debate changed it.
+        <section className="sheet reason">
+          <div className="field">
+            <label className="field-label" htmlFor="reason">
+              Why do you hold this position?
+            </label>
+            <p className="hint">
+              You&apos;ll face {opponentNames.join(" and ")}
+              {opponentNames.length === 1 ? " one on one" : ""}. Writing your reason now lets you check afterwards
+              whether the debate changed your mind.
+            </p>
+            <textarea
+              id="reason"
+              className="textarea"
+              rows={3}
+              maxLength={600}
+              value={why}
+              placeholder="State your position and at least one reason for it"
+              onFocus={() => session.demo && !why && setReason(DEMO_REASON)}
+              onChange={(e) => setReason(e.target.value)}
+              aria-describedby="reason-count"
+            />
+            <p className="count" id="reason-count">
+              {missing > 0 ? `Write at least ${missing} more character${missing === 1 ? "" : "s"}.` : "Good to go."}
+            </p>
           </div>
 
-          <span className="field-label" style={{ marginTop: 28 }}>
-            How do you want to debate?
-          </span>
-          <div className="mode-pick" role="radiogroup" aria-label="Debate mode">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={debateMode === "chat"}
-              className={`card mode-opt ${debateMode === "chat" ? "selected" : ""}`}
-              onClick={() => setMode("chat")}
-            >
-              <strong>💬 Chat</strong>
-              <span>Type your arguments and read the replies.</span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={debateMode === "voice"}
-              className={`card mode-opt ${debateMode === "voice" ? "selected" : ""}`}
-              onClick={() => voiceOk && setMode("voice")}
-              disabled={!voiceOk}
-            >
-              <strong>🎙️ Voice</strong>
-              <span>
-                {voiceOk
-                  ? "Speak your arguments; the agents answer out loud. Transcripts stay on screen."
-                  : "Not supported in this browser — use Chrome, Edge or Safari."}
-              </span>
-            </button>
-          </div>
-        </div>
+          <fieldset className="field fieldset">
+            <legend className="field-label">How do you want to debate?</legend>
+            <div className="mode-grid" role="radiogroup" aria-label="Debate mode">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={debateMode === "chat"}
+                className={`option mode-option${debateMode === "chat" ? " is-selected" : ""}`}
+                onClick={() => setMode("chat")}
+              >
+                <span className="radio" aria-hidden />
+                <Icon name="chat" size={22} />
+                <span className="mode-option-text">
+                  <strong>Type</strong>
+                  <span>Write your arguments and read the replies.</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={debateMode === "voice"}
+                className={`option mode-option${debateMode === "voice" ? " is-selected" : ""}`}
+                onClick={() => voiceOk && setMode("voice")}
+                disabled={!voiceOk}
+              >
+                <span className="radio" aria-hidden />
+                <Icon name="mic" size={22} />
+                <span className="mode-option-text">
+                  <strong>Speak</strong>
+                  <span>
+                    {voiceOk
+                      ? "Say your arguments; the debaters answer out loud. The transcript stays on screen."
+                      : "This browser can't do voice. Use Chrome, Edge or Safari."}
+                  </span>
+                </span>
+              </button>
+            </div>
+          </fieldset>
+        </section>
       )}
 
-      <div className="bottom-actions" style={{ maxWidth: 640, margin: "28px auto 0" }}>
+      <div className="page-footer">
         <button className="btn btn-primary" disabled={!ok} onClick={start}>
-          Start debate →
+          Start the debate
         </button>
       </div>
     </main>

@@ -45,9 +45,9 @@ export default function FollowupPage() {
 
   if (!session) return null;
 
-  const goSummary = () => {
-    update((s) => ({ ...s, stage: "summary" }));
-    router.push("/summary");
+  const goQuiz = () => {
+    update((s) => ({ ...s, stage: s.stage === "summary" || s.stage === "done" ? s.stage : "quiz" }));
+    router.push("/quiz");
   };
 
   const send = (text: string) =>
@@ -57,54 +57,70 @@ export default function FollowupPage() {
       followupStep: s.followupStep + 1,
     }));
 
-  const cue = finished
-    ? { who: "none" as const, label: "Reflection complete — click View summary to see your feedback." }
+  const cue: { who: "you" | "agent" | "none"; label: string; detail?: string } = finished
+    ? { who: "none", label: "Both questions answered.", detail: "Next, a short quiz on the material." }
     : hasError
-      ? { who: "none" as const, label: "A reply failed. Use Retry on the message to continue." }
+      ? { who: "none", label: "A reply didn't arrive.", detail: "Use Try again on that message to continue." }
       : agentTurn
-        ? { who: "agent" as const, label: turn.kind === "question" ? `Facilitator Agent is preparing question ${turn.q}…` : "Facilitator Agent is reviewing your answer…" }
-        : { who: "you" as const, label: `Your turn — answer question ${turn.q} in your own words. It's fine to keep your position if you can explain why.` };
+        ? {
+            who: "agent",
+            label: turn.kind === "question" ? `The facilitator is writing question ${turn.q}` : "The facilitator is reading your answer",
+          }
+        : {
+            who: "you",
+            label: "Your turn",
+            detail: `Answer question ${turn.q} in your own words. Keeping your position is fine if you can explain why.`,
+          };
 
   return (
-    <main className="page chat-page">
-      <PageHead title="Follow-up questions" sub="Facilitator Agent">
+    <main className="page chat-page" id="main">
+      <PageHead
+        question
+        title={session.topic!.question}
+        sub={`Two questions from the facilitator about your debate as ${session.position!.name}.`}
+      >
         <button
-          className={`btn ${finished ? "btn-primary" : "btn-secondary"}`}
-          onClick={() => (finished ? goSummary() : setConfirming(true))}
+          className={`btn ${finished ? "btn-primary" : "btn-quiet"}`}
+          onClick={() => (finished ? goQuiz() : setConfirming(true))}
         >
-          View summary
+          Take the quiz
         </button>
       </PageHead>
 
-      <div className="messages" ref={scroller}>
-        {msgs.map((m, i) => (
-          <MessageCard
-            key={m.id}
-            msg={m}
-            onRetry={() => retry(m.id)}
-            tag={m.speaker === "facilitator" && FOLLOWUP_SCHEDULE[i]?.kind === "question" ? `Question ${m.round}` : undefined}
-          />
-        ))}
-      </div>
+      <div className="chat-sheet">
+        <div className="transcript" ref={scroller}>
+          {msgs.map((m, i) => (
+            <MessageCard
+              key={m.id}
+              msg={m}
+              onRetry={() => retry(m.id)}
+              tag={m.speaker === "facilitator" && FOLLOWUP_SCHEDULE[i]?.kind === "question" ? `Question ${m.round}` : undefined}
+            />
+          ))}
+        </div>
 
-      <div className="composer">
-        <TurnIndicator who={cue.who} label={cue.label} />
-        <Composer
-          disabled={finished || agentTurn || busy || hasError}
-          onSend={send}
-          maxLength={MAX_STUDENT_CHARS}
-          placeholder="Type your answer…"
-          suggestion={session.demo ? DEMO_FOLLOWUP[step] : undefined}
-        />
+        <div className="composer">
+          <TurnIndicator who={cue.who} label={cue.label} detail={cue.detail} />
+          {!finished && (
+            <Composer
+              disabled={agentTurn || busy || hasError}
+              onSend={send}
+              maxLength={MAX_STUDENT_CHARS}
+              placeholder="Write your answer"
+              suggestion={session.demo ? DEMO_FOLLOWUP[step] : undefined}
+            />
+          )}
+        </div>
       </div>
 
       {confirming && (
         <Confirm
           title="Skip the remaining questions?"
-          body="Answering both follow-up questions gives the facilitator more evidence for your feedback."
-          confirmLabel="View summary"
+          body="Answering both questions gives the facilitator more to base your feedback on."
+          confirmLabel="Go to the quiz"
+          cancelLabel="Keep answering"
           onCancel={() => setConfirming(false)}
-          onConfirm={goSummary}
+          onConfirm={goQuiz}
         />
       )}
     </main>

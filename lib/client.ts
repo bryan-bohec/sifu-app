@@ -4,13 +4,18 @@ import type { AgentRequest } from "./types";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Rejects like an aborted fetch, so callers handle both streams the same way. */
+function throwIfAborted(signal?: AbortSignal) {
+  if (signal?.aborted) throw new DOMException("The reply was cancelled.", "AbortError");
+}
+
 /** Plays a scripted message as if it were streamed (demo mode). */
 export async function streamScripted(text: string, onDelta: (full: string) => void, signal?: AbortSignal) {
   await sleep(700);
   const words = text.split(/(\s+)/);
   let out = "";
   for (let i = 0; i < words.length; i++) {
-    if (signal?.aborted) return out;
+    throwIfAborted(signal);
     out += words[i];
     if (i % 4 === 0) {
       onDelta(out);

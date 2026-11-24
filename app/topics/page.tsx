@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHead } from "@/components/ui";
 import { SlideChips } from "@/components/Slides";
+import { Icon } from "@/components/icons";
 import { useSession } from "@/lib/session";
 import { useGuard } from "@/lib/useAgentRunner";
 import { postJSON } from "@/lib/client";
@@ -21,6 +22,7 @@ export default function TopicsPage() {
   if (!session) return null;
   const topics = session.topics!;
   const current = selected ?? session.topic?.id ?? null;
+  const tooShort = custom.trim().length < 8;
 
   const addCustom = async () => {
     const q = custom.trim();
@@ -38,7 +40,7 @@ export default function TopicsPage() {
       setSelected(t.id);
       setCustom("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not prepare that question.");
+      setError(e instanceof Error ? e.message : "That question couldn't be prepared. Try rewording it.");
     } finally {
       setBusy(false);
     }
@@ -53,74 +55,101 @@ export default function TopicsPage() {
       topic,
       stage: "brainstorm",
       ...(changed
-        ? { brainstorm: [], debate: [], debateStep: 0, followup: [], followupStep: 0, position: undefined, opponents: undefined, reason: undefined, summary: undefined }
+        ? { brainstorm: [], debate: [], debateStep: 0, followup: [], followupStep: 0, position: undefined, opponents: undefined, reason: undefined, quiz: undefined, summary: undefined }
         : {}),
     }));
     router.push("/brainstorm");
   };
 
   return (
-    <main className="page">
-      <PageHead title="Choose a debate topic." sub={`Suggested from ${session.material?.fileName}`} />
+    <main className="page" id="main">
+      <div className="column">
+        <PageHead
+          title="Pick a question to debate"
+          sub={
+            <>
+              Each one comes from <span className="file-name">{session.material?.fileName}</span> and has more than one
+              defensible answer.
+            </>
+          }
+        />
 
-      <div className="topic-list" role="radiogroup" aria-label="Debate topics">
-        {topics.map((t, i) => (
-          <div
-            key={t.id}
-            role="radio"
-            tabIndex={0}
-            aria-checked={current === t.id}
-            className={`card topic ${current === t.id ? "selected" : ""}`}
-            onClick={() => setSelected(t.id)}
-            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelected(t.id))}
-          >
-            <span className="num">{String(i + 1).padStart(2, "0")}</span>
-            <div>
-              <div className="q">{t.question}</div>
-              {t.why && <div className="why">Why debate this: {t.why}</div>}
-              {(t.slides.length > 0 || t.positions.length > 0) && (
-                <div className="chips" onClick={(e) => e.stopPropagation()}>
-                  {t.slides.length > 0 && <>From your material: <SlideChips slides={t.slides} /></>}
-                  {t.positions.length > 0 && (
-                    <span style={{ marginLeft: t.slides.length ? 6 : 0 }}>
-                      · Positions: {t.positions.map((p) => p.name).join(", ")}
-                    </span>
+        <div className="topic-list" role="radiogroup" aria-label="Debate questions">
+          {topics.map((t) => {
+            const checked = current === t.id;
+            return (
+              <div
+                key={t.id}
+                role="radio"
+                tabIndex={0}
+                aria-checked={checked}
+                className={`option${checked ? " is-selected" : ""}`}
+                onClick={() => setSelected(t.id)}
+                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSelected(t.id))}
+              >
+                <span className="radio" aria-hidden />
+                <div className="option-body">
+                  <p className="topic-q">{t.question}</p>
+                  {t.why && (
+                    <p className="topic-why">
+                      <b>Why it&apos;s worth arguing:</b> {t.why}
+                    </p>
                   )}
+                  {(t.positions.length > 0 || t.slides.length > 0) && (
+                    <div className="topic-meta" onClick={(e) => e.stopPropagation()}>
+                      {t.positions.length > 0 && (
+                        <span>
+                          {t.positions.length} sides: {t.positions.map((p) => p.name).join(", ")}
+                        </span>
+                      )}
+                      {t.slides.length > 0 && (
+                        <span>
+                          Based on <SlideChips slides={t.slides} />
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {!session.demo && (
+            <div className="custom-q">
+              <label className="field-label" htmlFor="custom">
+                Or ask your own question
+              </label>
+              <p className="hint">SIFU checks that your material can support at least two answers.</p>
+              <div className="custom-row">
+                <input
+                  id="custom"
+                  className="input"
+                  placeholder="e.g. When is a monolith better than microservices?"
+                  value={custom}
+                  maxLength={200}
+                  onChange={(e) => setCustom(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && addCustom()}
+                  disabled={busy}
+                />
+                <button className="btn btn-secondary" onClick={addCustom} disabled={busy || tooShort}>
+                  {busy ? "Checking" : "Add question"}
+                </button>
+              </div>
+              {error && (
+                <div className="alert alert-error" role="alert">
+                  <Icon name="alert" size={18} />
+                  {error}
                 </div>
               )}
             </div>
-          </div>
-        ))}
+          )}
+        </div>
 
-        {!session.demo && (
-          <div>
-            <label className="field-label" htmlFor="custom">
-              Or debate your own question from this material
-            </label>
-            <div className="custom-topic">
-              <input
-                id="custom"
-                className="input"
-                placeholder="e.g. When is a monolith better than microservices?"
-                value={custom}
-                maxLength={200}
-                onChange={(e) => setCustom(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addCustom()}
-                disabled={busy}
-              />
-              <button className="btn btn-secondary" onClick={addCustom} disabled={busy || custom.trim().length < 8}>
-                {busy ? "Preparing…" : "Add"}
-              </button>
-            </div>
-            {error && <div className="alert alert-error" style={{ margin: "10px 0 0" }}>{error}</div>}
-          </div>
-        )}
-      </div>
-
-      <div className="bottom-actions">
-        <button className="btn btn-primary" disabled={!current} onClick={choose}>
-          Select topic →
-        </button>
+        <div className="page-footer">
+          <button className="btn btn-primary" disabled={!current} onClick={choose}>
+            Debate this question
+          </button>
+        </div>
       </div>
     </main>
   );

@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHead } from "@/components/ui";
 import { SlideChips } from "@/components/Slides";
+import { Icon, type IconName } from "@/components/icons";
 import { agentContext, useSession } from "@/lib/session";
 import { clean, useGuard } from "@/lib/useAgentRunner";
 import { postJSON } from "@/lib/client";
 import { DEMO_SUMMARY } from "@/lib/demo";
-import type { EvidencePoint, Rubric, Summary } from "@/lib/types";
+import { quizResults, quizScore } from "@/lib/quiz";
+import type { EvidencePoint, Quiz, Rubric, Summary } from "@/lib/types";
 
 const LEVELS = ["", "Absent", "Emerging", "Solid", "Excellent"];
 const RUBRIC: { key: keyof Rubric; label: string }[] = [
@@ -18,16 +20,85 @@ const RUBRIC: { key: keyof Rubric; label: string }[] = [
   { key: "material", label: "Use of course material" },
 ];
 
-function Points({ items, quotes }: { items: EvidencePoint[]; quotes?: boolean }) {
+function Points({ items, quotes, empty }: { items: EvidencePoint[]; quotes?: boolean; empty: string }) {
+  if (!items.length) return <p className="points empty">{empty}</p>;
   return (
-    <ul>
+    <ul className="points">
       {items.map((p, i) => (
         <li key={i}>
           {p.point} <SlideChips slides={p.slides} />
-          {quotes && p.quote && <span className="quote">You said: “{p.quote}”</span>}
+          {quotes && p.quote && <q className="quote">{p.quote}</q>}
         </li>
       ))}
     </ul>
+  );
+}
+
+function FeedbackColumn({ icon, title, children }: { icon: IconName; title: string; children: React.ReactNode }) {
+  return (
+    <section className="feedback-col">
+      <h2>
+        <span className="feedback-icon">
+          <Icon name={icon} size={18} />
+        </span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function QuizSummary({ quiz }: { quiz: Quiz }) {
+  const { correct, answered, total } = quizScore(quiz);
+  const skipped = total - answered;
+  const missed = quiz.questions
+    .map((q, i) => ({ q, a: quiz.answers[i] }))
+    .filter(({ q, a }) => a !== null && a !== undefined && a !== q.answer);
+  return (
+    <section className="sheet quiz-summary">
+      <div className="quiz-summary-head">
+        <h2 className="section-title">Quiz</h2>
+        <p>
+          {answered ? (
+            <>
+              <strong>
+                {correct} of {total}
+              </strong>{" "}
+              correct{skipped ? `, ${skipped} skipped` : ""}
+            </>
+          ) : (
+            "Skipped"
+          )}
+        </p>
+      </div>
+      <div className="meter" role="img" aria-label={`${correct} of ${total} correct`}>
+        {quiz.questions.map((q, i) => {
+          const a = quiz.answers[i];
+          return <span key={q.id} className={a === q.answer ? "on" : a === null || a === undefined ? undefined : "miss"} />;
+        })}
+      </div>
+      {missed.length > 0 ? (
+        <ul className="points">
+          {missed.map(({ q, a }) => (
+            <li key={q.id}>
+              <span className="quiz-missed-q">{q.prompt}</span>
+              <span className="quiz-missed-a">
+                You chose &ldquo;{q.options[a as number]}&rdquo;. The answer is &ldquo;{q.options[q.answer]}&rdquo;.{" "}
+                <SlideChips slides={q.slides} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="hint" style={{ marginTop: 12 }}>
+          {!answered
+            ? "You skipped the quiz."
+            : skipped
+              ? "Every question you answered was correct."
+              : "You answered every question correctly."}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -51,10 +122,11 @@ export default function SummaryPage() {
             ctx: agentContext(session),
             transcript: clean(session.debate),
             followup: clean(session.followup),
+            quizResults: quizResults(session.quiz),
           });
       update((s) => ({ ...s, summary, stage: s.stage === "done" ? "done" : "summary" }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Feedback could not be generated.");
+      setError(e instanceof Error ? e.message : "The feedback couldn't be written.");
     } finally {
       setLoading(false);
     }
@@ -70,90 +142,105 @@ export default function SummaryPage() {
   const s = session.summary;
 
   return (
-    <main className="page">
-      <PageHead title="Summary" sub="Your facilitator's feedback on the debate." />
+    <main className="page" id="main">
+      <PageHead
+        title="Your feedback"
+        sub={
+          <>
+            You defended <strong>{session.position!.name}</strong> on &ldquo;{session.topic!.question}&rdquo;
+          </>
+        }
+      />
 
       {!s ? (
         error ? (
-          <>
-            <div className="alert alert-error">{error}</div>
-            <div className="bottom-actions" style={{ maxWidth: 640, margin: "20px auto 0" }}>
+          <div className="column" style={{ marginTop: 28 }}>
+            <div className="alert alert-error" role="alert">
+              <Icon name="alert" size={18} />
+              {error}
+            </div>
+            <div className="page-footer">
               <button className="btn btn-primary" onClick={assess} disabled={loading}>
-                Retry
+                <Icon name="retry" size={18} />
+                Try again
               </button>
             </div>
-          </>
+          </div>
         ) : (
-          <div className="center muted">
-            <div className="spinner" />
-            Facilitator Agent is reviewing your debate…
+          <div className="loading" role="status">
+            <span className="spinner" />
+            The facilitator is reviewing your debate
           </div>
         )
       ) : (
         <>
-          <section className="card understanding">
-            <h3>Your understanding</h3>
-            <p>{s.understanding}</p>
+          <section className="understanding">
+            <h2 className="section-title">What you showed you understand</h2>
+            <p className="understanding-text">{s.understanding}</p>
           </section>
 
-          <div className="sum-grid">
-            <section className="card sum-card">
-              <h3>Strong arguments</h3>
-              <Points items={s.strong} quotes />
-            </section>
-            <section className="card sum-card c2">
-              <h3>Missed concepts</h3>
-              <Points items={s.missed} />
-            </section>
-            <section className="card sum-card c3">
-              <h3>Areas for improvement</h3>
-              <Points items={s.improve} />
-            </section>
+          <div className="sheet feedback">
+            <FeedbackColumn icon="check" title="Strong arguments">
+              <Points items={s.strong} quotes empty="No standout arguments this time." />
+            </FeedbackColumn>
+            <FeedbackColumn icon="question" title="Missed concepts">
+              <Points items={s.missed} empty="Nothing important was missed." />
+            </FeedbackColumn>
+            <FeedbackColumn icon="rise" title="To work on">
+              <Points items={s.improve} empty="No suggestions this time." />
+            </FeedbackColumn>
           </div>
 
-          <section className="card rubric">
-            <h3>How you argued</h3>
-            <div className="muted" style={{ fontSize: 12 }}>
-              Based only on what you wrote in the debate and follow-up answers.
-            </div>
-            {RUBRIC.map((r) => (
-              <div className="rubric-row" key={r.key}>
-                <span>{r.label}</span>
-                <div className="bar" aria-label={`${s.rubric[r.key]} of 4`}>
-                  {[1, 2, 3, 4].map((n) => (
-                    <span key={n} className={n <= s.rubric[r.key] ? "on" : ""} />
-                  ))}
-                </div>
-                <span className="lvl">
-                  {s.rubric[r.key]}/4 · {LEVELS[s.rubric[r.key]]}
-                </span>
-              </div>
-            ))}
+          <section className="sheet rubric">
+            <h2 className="section-title">How you argued</h2>
+            <p className="hint">Based only on what you wrote in the debate and the follow-up answers.</p>
+            <table className="rubric-table">
+              <tbody>
+                {RUBRIC.map((r) => {
+                  const v = s.rubric[r.key];
+                  return (
+                    <tr key={r.key}>
+                      <th scope="row">{r.label}</th>
+                      <td className="meter-cell">
+                        <div className="meter" role="img" aria-label={`${v} of 4`}>
+                          {[1, 2, 3, 4].map((n) => (
+                            <span key={n} className={n <= v ? "on" : undefined} />
+                          ))}
+                        </div>
+                      </td>
+                      <td className="rubric-level">
+                        <strong>{LEVELS[v]}</strong> {v}/4
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </section>
 
-          <section className="reflection">
-            <div>
+          {session.quiz && <QuizSummary quiz={session.quiz} />}
+
+          <section className="reflection" aria-label="Your reflection">
+            <div className="field">
               <label className="field-label" htmlFor="revision">
-                One revision or qualification to my position
+                One thing you would now revise or qualify
               </label>
-              {session.reason && <div className="hint" style={{ margin: "0 0 8px" }}>Before the debate you wrote: “{session.reason}”</div>}
+              {session.reason && <p className="hint">Before the debate you wrote: &ldquo;{session.reason}&rdquo;</p>}
               <textarea
                 id="revision"
                 className="textarea"
                 rows={4}
                 maxLength={800}
-                placeholder="What would you now say differently — or why do you keep your position?"
+                placeholder="What would you now say differently, or why do you keep your position?"
                 value={session.revision ?? ""}
                 onChange={(e) => update((x) => ({ ...x, revision: e.target.value }))}
               />
             </div>
-            <div>
+            <div className="field">
               <label className="field-label" htmlFor="revisit">
                 One concept or example to review next
               </label>
-              <div className="hint" style={{ margin: "0 0 8px" }}>
-                Tip: open the slides cited under Missed concepts.
-              </div>
+              <p className="hint">Start with the slides under Missed concepts and any quiz question you missed.</p>
               <textarea
                 id="revisit"
                 className="textarea"
@@ -165,8 +252,9 @@ export default function SummaryPage() {
               />
             </div>
           </section>
+          <p className="count">Your notes are saved with this debate.</p>
 
-          <div className="bottom-actions">
+          <div className="page-footer">
             <button
               className="btn btn-primary"
               onClick={() => {
@@ -174,7 +262,7 @@ export default function SummaryPage() {
                 router.push("/");
               }}
             >
-              ← Back to Home
+              Finish and go home
             </button>
           </div>
         </>
