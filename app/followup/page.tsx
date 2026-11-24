@@ -45,9 +45,9 @@ export default function FollowupPage() {
 
   if (!session) return null;
 
-  const goSummary = () => {
-    update((s) => ({ ...s, stage: "summary" }));
-    router.push("/summary");
+  const goQuiz = () => {
+    update((s) => ({ ...s, stage: s.stage === "summary" || s.stage === "done" ? s.stage : "quiz" }));
+    router.push("/quiz");
   };
 
   const send = (text: string) =>
@@ -58,7 +58,7 @@ export default function FollowupPage() {
     }));
 
   const cue: { who: "you" | "agent" | "none"; label: string; detail?: string } = finished
-    ? { who: "none", label: "Both questions answered.", detail: "Your feedback is ready." }
+    ? { who: "none", label: "Both questions answered.", detail: "Next, a short quiz on the material." }
     : hasError
       ? { who: "none", label: "A reply didn't arrive.", detail: "Use Try again on that message to continue." }
       : agentTurn
@@ -81,9 +81,9 @@ export default function FollowupPage() {
       >
         <button
           className={`btn ${finished ? "btn-primary" : "btn-quiet"}`}
-          onClick={() => (finished ? goSummary() : setConfirming(true))}
+          onClick={() => (finished ? goQuiz() : setConfirming(true))}
         >
-          See my feedback
+          Take the quiz
         </button>
       </PageHead>
 
@@ -117,10 +117,10 @@ export default function FollowupPage() {
         <Confirm
           title="Skip the remaining questions?"
           body="Answering both questions gives the facilitator more to base your feedback on."
-          confirmLabel="See my feedback"
+          confirmLabel="Go to the quiz"
           cancelLabel="Keep answering"
           onCancel={() => setConfirming(false)}
-          onConfirm={goSummary}
+          onConfirm={goQuiz}
         />
       )}
     </main>

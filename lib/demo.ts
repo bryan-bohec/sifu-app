@@ -1,6 +1,6 @@
 // Scripted DP3 scenario reproduced from the Figma prototype ("SIFU — Minimal Debate
 // Learning Prototype"). Used when no OpenRouter key is configured or with ?demo=1.
-import type { Material, Summary, Topic } from "./types";
+import type { Material, QuizQuestion, Summary, Topic } from "./types";
 
 export const DEMO_MATERIAL: Material = {
   fileName: "happiness_in_philosophy.pptx",
@@ -86,6 +86,75 @@ export const DEMO_FOLLOWUP: string[] = [
   "What is one strength of Aristotle's or Confucius' philosophy that your chosen position might not emphasize as strongly?",
   "Aristotle's emphasis on developing our abilities is valuable because sometimes personal growth requires discomfort. If we focus too much on avoiding suffering, we might miss opportunities to improve ourselves.",
   "Excellent reflection. You've identified a potential limitation of your argument while acknowledging the value of another perspective [Slide 4].",
+];
+
+/** Post-debate quiz for the demo deck: two questions on Epicurus, two on Aristotle, one on Confucius. */
+export const DEMO_QUIZ: QuizQuestion[] = [
+  {
+    id: "q1",
+    prompt: "According to Epicurus, what is the goal of a good life?",
+    options: [
+      "Intense physical pleasure whenever possible",
+      "Tranquility of mind and freedom from pain",
+      "Fulfilling duties within one's family and community",
+      "Exercising reason well over a complete life",
+    ],
+    answer: 1,
+    explain: "Epicurus aims at ataraxia (tranquility) and aponia (absence of pain), and ranks calm of mind above intense pleasure [Slide 5].",
+    slides: [5],
+    about: "Epicurus",
+  },
+  {
+    id: "q2",
+    prompt: "Which of these would Epicurus call a natural and necessary desire?",
+    options: ["Fame", "Great wealth", "Friendship", "Luxurious food"],
+    answer: 2,
+    explain: "Food, shelter and friendship are natural and necessary; fame and wealth are vain desires, and luxury is natural but unnecessary [Slide 6].",
+    slides: [6],
+    about: "Epicurus",
+  },
+  {
+    id: "q3",
+    prompt: "For Aristotle, eudaimonia (flourishing) is best described as:",
+    options: [
+      "An activity of the soul in accordance with virtue over a complete life",
+      "A calm state free from fear and pain",
+      "Harmony reached through ritual propriety",
+      "Satisfying every natural desire",
+    ],
+    answer: 0,
+    explain: "Aristotle defines flourishing as virtuous activity across a whole life, not a feeling or a state of calm [Slide 3].",
+    slides: [3],
+    about: "Aristotle",
+  },
+  {
+    id: "q4",
+    prompt: "What does Aristotle's function argument say humans flourish by?",
+    options: [
+      "Avoiding situations that cause anxiety",
+      "Being content with whatever they have",
+      "Following the customs of their community",
+      "Exercising their distinctive capacity, reason, well",
+    ],
+    answer: 3,
+    explain: "Humans flourish by actively using reason well, not by passive contentment [Slide 4].",
+    slides: [4],
+    about: "Aristotle",
+  },
+  {
+    id: "q5",
+    prompt: "In Confucius' view, where is ren (humaneness) cultivated?",
+    options: [
+      "In solitary reflection away from society",
+      "In relationships with family, friends and community",
+      "In a life of pleasure without pain",
+      "In the study of abstract reason",
+    ],
+    answer: 1,
+    explain: "Ren grows through relationships, and the junzi fulfils responsibilities to others through ritual propriety (li) [Slide 7].",
+    slides: [7],
+    about: "Confucius",
+  },
 ];
 
 export const DEMO_SUMMARY: Summary = {

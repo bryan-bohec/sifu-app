@@ -22,10 +22,13 @@ export function useStatus() {
   return status;
 }
 
+// The facilitator's follow-up questions debrief the debate, so they sit in the Debate step;
+// the quiz is its own step right before the feedback.
 const STEPS: { label: string; stages: Session["stage"][] }[] = [
   { label: "Prepare", stages: ["topics", "brainstorm", "position"] },
-  { label: "Debate", stages: ["debate"] },
-  { label: "Reflect", stages: ["followup", "summary", "done"] },
+  { label: "Debate", stages: ["debate", "followup"] },
+  { label: "Quiz", stages: ["quiz"] },
+  { label: "Reflect", stages: ["summary", "done"] },
 ];
 
 export function TopBar() {

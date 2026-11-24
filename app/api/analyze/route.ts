@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildAnalyzeMessages } from "@/lib/prompts";
 import { chatJSON, hasKey } from "@/lib/openrouter";
+import { BAD_BODY, readJSON } from "@/lib/http";
 import type { Slide, SubjectType, Topic } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -13,12 +14,10 @@ type Raw = {
 
 export async function POST(req: Request) {
   if (!hasKey()) return NextResponse.json({ error: "OPENROUTER_API_KEY is not set on the server." }, { status: 503 });
+  const body = await readJSON<{ slides: Slide[]; fileName: string; customQuestion?: string }>(req);
+  if (!body) return NextResponse.json({ error: BAD_BODY }, { status: 400 });
   try {
-    const { slides, fileName, customQuestion } = (await req.json()) as {
-      slides: Slide[];
-      fileName: string;
-      customQuestion?: string;
-    };
+    const { slides, fileName, customQuestion } = body;
     const valid = new Set(slides.map((s) => s.n));
     const clean = (ns: unknown) => (Array.isArray(ns) ? ns.map(Number).filter((n) => valid.has(n)) : []);
 

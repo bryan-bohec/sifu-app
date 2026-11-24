@@ -46,7 +46,7 @@ export default function PositionPage() {
       reason: why.trim(),
       debateMode: debateMode === "voice" && voiceOk ? "voice" : "chat",
       stage: "debate",
-      ...(changed ? { debate: [], debateStep: 0, followup: [], followupStep: 0, summary: undefined } : {}),
+      ...(changed ? { debate: [], debateStep: 0, followup: [], followupStep: 0, quiz: undefined, summary: undefined } : {}),
     }));
     router.push("/debate");
   };

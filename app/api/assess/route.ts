@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { buildAssessMessages } from "@/lib/prompts";
 import { chatJSON, hasKey } from "@/lib/openrouter";
-import type { AgentRequest, EvidencePoint, Summary } from "@/lib/types";
+import { BAD_BODY, readJSON } from "@/lib/http";
+import type { AgentRequest, EvidencePoint, QuizResult, Summary } from "@/lib/types";
 
 export const runtime = "nodejs";
 
@@ -9,8 +10,9 @@ const clamp = (n: unknown) => Math.min(4, Math.max(1, Math.round(Number(n) || 1)
 
 export async function POST(req: Request) {
   if (!hasKey()) return NextResponse.json({ error: "OPENROUTER_API_KEY is not set on the server." }, { status: 503 });
+  const body = await readJSON<AgentRequest & { followup: AgentRequest["transcript"]; quizResults?: QuizResult[] }>(req);
+  if (!body) return NextResponse.json({ error: BAD_BODY }, { status: 400 });
   try {
-    const body = (await req.json()) as AgentRequest & { followup: AgentRequest["transcript"] };
     const valid = new Set(body.ctx.slides.map((s) => s.n));
     const raw = await chatJSON<Partial<Summary>>(buildAssessMessages(body), 2000);
     const pts = (xs: unknown): EvidencePoint[] =>
