@@ -51,7 +51,7 @@ All tokens live at the top of `app/globals.css`; icons are inline SVGs in `compo
 
 - **Color means who.** You are blue, opponent A is amber, opponent B is teal, and the guide agents (Brainstorm, Facilitator) are graphite. Each speaker keeps its color on its avatar, name, side chip and message.
 - **Highlighter yellow means "needs you now"**: your turn, the current step and the current round. It is not used for anything else.
-- **Type.** Atkinson Hyperlegible Next for the interface; Source Serif 4 only for debate questions and side names.
+- **Type.** Atkinson Hyperlegible (regular and bold) for the interface; Source Serif 4 only for debate questions and side names.
 - **Surfaces.** Flat white sheets on a light grey page, separated by borders. Only the drawer and dialog cast a shadow.
 
 ## Architecture

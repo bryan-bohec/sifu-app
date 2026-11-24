@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
-import { Atkinson_Hyperlegible_Next, Source_Serif_4 } from "next/font/google";
+import { Atkinson_Hyperlegible, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { SessionProvider } from "@/lib/session";
 import { SlidesProvider } from "@/components/Slides";
 import { TopBar } from "@/components/ui";
 
 // Interface text: a typeface drawn for legibility. Debate questions and sides: a book serif.
-const sans = Atkinson_Hyperlegible_Next({ variable: "--font-sans", subsets: ["latin"] });
+// The original Atkinson Hyperlegible (not "Next"): Next.js has its size metrics, so it builds a
+// size-matched fallback and the text does not jump while the font loads. It ships 400 and 700.
+const sans = Atkinson_Hyperlegible({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
+});
 const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"], axes: ["opsz"] });
 
 export const metadata: Metadata = {

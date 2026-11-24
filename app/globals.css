@@ -148,7 +148,7 @@ mark {
 .brand {
   justify-self: start;
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
 }
 .brand-word {
@@ -505,7 +505,7 @@ mark {
   place-items: center;
   color: #fff;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .avatar.sm {
   width: 26px;
@@ -536,7 +536,7 @@ mark {
   max-width: 14ch;
   font-size: 46px;
   line-height: 1.06;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -655,7 +655,7 @@ mark {
   display: grid;
   place-items: center;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .how-title {
   font-size: 17px;
@@ -1120,7 +1120,7 @@ mark {
   place-items: center;
   border: 1.5px solid;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   color: #fff;
 }
 .turn-chip.you {
@@ -1308,7 +1308,7 @@ mark {
   padding: 1px 6px;
   border-radius: 3px;
   background: linear-gradient(var(--mark), var(--mark)) left center / 100% 100% no-repeat;
-  font-weight: 800;
+  font-weight: 700;
   animation: highlight 0.45s ease-out;
 }
 .turn-label {
