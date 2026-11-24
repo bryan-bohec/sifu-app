@@ -1715,7 +1715,7 @@ kbd {
   display: grid;
   place-items: center;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink-3);
 }
 button.quiz-dot {
@@ -1838,7 +1838,7 @@ button.quiz-dot {
   gap: 4px;
   margin-left: auto;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
 }
 .quiz-mark.right {
@@ -1866,7 +1866,7 @@ button.quiz-dot {
   margin-top: 4px;
 }
 .quiz-verdict {
-  font-weight: 800;
+  font-weight: 700;
 }
 .quiz-actions {
   display: flex;
