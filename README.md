@@ -1,5 +1,7 @@
 # SIFU — Learn by debating
 
+**Live app:** https://sifu-app-two.vercel.app/ (no login needed; use Chrome, Edge or Safari for voice mode)
+
 A Next.js implementation of the SIFU DP3 Figma prototype. A student uploads course material (.pptx or .pdf), picks a debatable question drawn from it, prepares a position with a Brainstorm agent, defends it against two Debate agents over three rounds, answers Facilitator follow-up questions, and gets feedback linked to evidence.
 
 ## Run
