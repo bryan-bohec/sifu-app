@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PageHead } from "@/components/ui";
+import { Confirm, PageHead } from "@/components/ui";
 import { SlideChips } from "@/components/Slides";
 import { Icon } from "@/components/icons";
 import { useSession } from "@/lib/session";
 import { useGuard } from "@/lib/useAgentRunner";
 import { postJSON } from "@/lib/client";
+import { furthest } from "@/lib/flow";
 import type { Importance, Topic } from "@/lib/types";
 
 const RANK_LABEL: Record<Importance, string> = {
@@ -24,6 +25,7 @@ export default function TopicsPage() {
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   if (!session) return null;
   const topics = session.topics!;
@@ -54,20 +56,35 @@ export default function TopicsPage() {
     }
   };
 
+  const changing = !!session.topic && session.topic.id !== current;
   const choose = () => {
     const topic = topics.find((t) => t.id === current);
     if (!topic) return;
     const changed = session.topic?.id !== topic.id;
-    update((s) => ({
-      ...s,
-      topic,
-      stage: "brainstorm",
-      ...(changed
-        ? { brainstorm: [], debate: [], debateStep: 0, followup: [], followupStep: 0, position: undefined, opponents: undefined, draft: undefined, reason: undefined, quiz: undefined, summary: undefined }
-        : {}),
-    }));
+    update((s) =>
+      changed
+        ? {
+            ...s,
+            topic,
+            stage: "brainstorm",
+            brainstorm: [],
+            draft: undefined,
+            position: undefined,
+            opponents: undefined,
+            reason: undefined,
+            debate: [],
+            debateStep: 0,
+            followup: [],
+            followupStep: 0,
+            quiz: undefined,
+            summary: undefined,
+          }
+        : { ...s, stage: furthest(s.stage, "brainstorm") },
+    );
     router.push("/brainstorm");
   };
+  // Only ask when switching would throw away something the student wrote.
+  const losesWork = changing && session.brainstorm.some((m) => m.speaker === "you");
 
   return (
     <main className="page" id="main">
@@ -158,11 +175,22 @@ export default function TopicsPage() {
         </div>
 
         <div className="page-footer">
-          <button className="btn btn-primary" disabled={!current} onClick={choose}>
-            Debate this question
+          <button className="btn btn-primary" disabled={!current} onClick={() => (losesWork ? setConfirming(true) : choose())}>
+            {session.topic && !changing ? "Continue with this question" : "Debate this question"}
           </button>
         </div>
       </div>
+
+      {confirming && (
+        <Confirm
+          title="Switch to another question?"
+          body="This starts over: your brainstorm on the current question, and any debate, quiz and feedback, will be cleared."
+          confirmLabel="Switch question"
+          cancelLabel="Keep this one"
+          onCancel={() => setConfirming(false)}
+          onConfirm={choose}
+        />
+      )}
     </main>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session";
+import { aheadOf, previousPage, progress } from "@/lib/flow";
 import { ROUND_NAMES, type Turn } from "@/lib/controller";
 import type { Msg, Session, Speaker } from "@/lib/types";
 import { RichText } from "./Slides";
@@ -22,22 +23,13 @@ export function useStatus() {
   return status;
 }
 
-// The facilitator's follow-up questions debrief the debate, so they sit in the Debate step;
-// the quiz is its own step right before the feedback.
-const STEPS: { label: string; stages: Session["stage"][] }[] = [
-  { label: "Prepare", stages: ["topics", "brainstorm", "position"] },
-  { label: "Debate", stages: ["debate", "followup"] },
-  { label: "Quiz", stages: ["quiz"] },
-  { label: "Reflect", stages: ["summary", "done"] },
-];
-
 export function TopBar() {
   const { session } = useSession();
   const status = useStatus();
   const pathname = usePathname();
   const stage = session?.stage;
   const inFlow = pathname !== "/" && stage && stage !== "upload" && stage !== "analyze";
-  const current = inFlow ? STEPS.findIndex((s) => s.stages.includes(stage!)) : -1;
+  const ahead = inFlow ? aheadOf(pathname, stage) : undefined;
 
   return (
     <header className="topbar">
@@ -47,21 +39,35 @@ export function TopBar() {
         </Link>
         {inFlow && (
           <ol className="flow" aria-label="Progress">
-            {STEPS.map((s, i) => (
-              <li
-                key={s.label}
-                className={i < current ? "done" : i === current ? "current" : undefined}
-                aria-current={i === current ? "step" : undefined}
-              >
-                <span className="flow-num" aria-hidden>
-                  {i < current ? <Icon name="check" size={14} /> : i + 1}
-                </span>
-                <span className="flow-label">{s.label}</span>
-              </li>
-            ))}
+            {progress(pathname, stage).map((s, i) => {
+              const inner = (
+                <>
+                  <span className="flow-num" aria-hidden>
+                    {s.state === "done" ? <Icon name="check" size={14} /> : i + 1}
+                  </span>
+                  <span className="flow-label">{s.label}</span>
+                </>
+              );
+              return (
+                <li key={s.label} className={s.state} aria-current={s.state === "current" ? "step" : undefined}>
+                  {s.href ? (
+                    <Link href={s.href} className="flow-step" title={`Go to ${s.label}`}>
+                      {inner}
+                    </Link>
+                  ) : (
+                    <span className="flow-step">{inner}</span>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
-        {session?.demo && pathname !== "/" ? (
+        {ahead ? (
+          <Link href={ahead.route} className="btn btn-secondary btn-sm return">
+            Return to {ahead.name}
+            <Icon name="arrowRight" size={16} />
+          </Link>
+        ) : session?.demo && pathname !== "/" ? (
           <span className="status demo" title="A scripted scenario that runs without AI agents">
             Demo
           </span>
@@ -88,9 +94,16 @@ export function PageHead({
   question?: boolean;
   children?: React.ReactNode;
 }) {
+  const back = previousPage(usePathname());
   return (
     <div className="page-head">
       <div className="page-head-text">
+        {back && (
+          <Link href={back.route} className="back-link">
+            <Icon name="arrowLeft" size={15} />
+            Back to {back.name}
+          </Link>
+        )}
         <h1 className={question ? "page-title is-question" : "page-title"}>{title}</h1>
         {sub && <p className="page-sub">{sub}</p>}
       </div>

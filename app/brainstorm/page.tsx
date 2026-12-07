@@ -6,6 +6,7 @@ import { Composer, MessageCard, PageHead, StepTracker, TurnIndicator, useAutoScr
 import { agentContext, newId, useSession } from "@/lib/session";
 import { clean, useAgentRunner, useGuard } from "@/lib/useAgentRunner";
 import { BRAINSTORM_STEPS, MAX_BRAINSTORM_TURNS, MAX_STUDENT_CHARS } from "@/lib/controller";
+import { furthest } from "@/lib/flow";
 import { DEMO_BRAINSTORM } from "@/lib/demo";
 
 const DEMO_DONE = "That's the end of the scripted brainstorm. You're ready: choose your side.";
@@ -24,8 +25,7 @@ export default function BrainstormPage() {
   const needsReply = !last || (last.speaker === "you" && agentCount <= MAX_BRAINSTORM_TURNS);
 
   useEffect(() => {
-    if (!session || busy || !needsReply) return;
-    if (session.stage !== "brainstorm") update((s) => ({ ...s, stage: "brainstorm" }));
+    if (!session || busy || !needsReply || session.debate.length) return;
     run({
       speaker: "brainstorm",
       request: session.demo
@@ -33,9 +33,10 @@ export default function BrainstormPage() {
         : { role: "brainstorm", ctx: agentContext(session), transcript: clean(session.brainstorm) },
       demoText: DEMO_BRAINSTORM.agent[agentCount] ?? DEMO_DONE,
     });
-  }, [session, busy, needsReply, agentCount, run, update]);
+  }, [session, busy, needsReply, agentCount, run]);
 
   if (!session) return null;
+  const locked = session.debate.length > 0; // the debate was built on this, so it can only be reread
   const waiting = busy || needsReply || !!last?.error;
   const limitReached = agentCount > MAX_BRAINSTORM_TURNS;
 
@@ -43,7 +44,7 @@ export default function BrainstormPage() {
     update((s) => ({ ...s, brainstorm: [...s.brainstorm, { id: newId(), speaker: "you", text }] }));
 
   const chooseSide = () => {
-    update((s) => ({ ...s, stage: "position" }));
+    update((s) => ({ ...s, stage: furthest(s.stage, "position") }));
     router.push("/position");
   };
 
@@ -61,7 +62,7 @@ export default function BrainstormPage() {
         title={session.topic!.question}
         sub="Three quick steps to build your argument. What you say here becomes your opening in the debate."
       >
-        {!ready && (
+        {!ready && !locked && (
           <button className="btn btn-secondary" onClick={chooseSide}>
             Choose my side now
           </button>
@@ -77,7 +78,14 @@ export default function BrainstormPage() {
         </div>
 
         <div className="composer">
-          {ready ? (
+          {locked ? (
+            <div className="ready">
+              <TurnIndicator who="none" label="You've started the debate." detail="This is what you said while preparing." />
+              <button className="btn btn-secondary" onClick={() => router.push("/position")}>
+                See my side
+              </button>
+            </div>
+          ) : ready ? (
             <div className="ready">
               <TurnIndicator
                 who="you"
@@ -90,12 +98,12 @@ export default function BrainstormPage() {
             </div>
           ) : (
             <TurnIndicator
-              who={waiting ? "agent" : "you"}
-              label={waiting ? "The brainstorm agent is answering" : "Your turn"}
-              detail={waiting ? undefined : prompts[youCount]}
+              who={last?.error ? "none" : waiting ? "agent" : "you"}
+              label={last?.error ? "A reply didn't arrive." : waiting ? "The brainstorm agent is answering" : "Your turn"}
+              detail={last?.error ? "Use Try again on that message to continue." : waiting ? undefined : prompts[youCount]}
             />
           )}
-          {!(ready && limitReached) && (
+          {!locked && !(ready && limitReached) && (
             <Composer
               disabled={waiting}
               onSend={send}

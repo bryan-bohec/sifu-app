@@ -198,6 +198,18 @@ mark {
   font-size: 13px;
   font-weight: 700;
 }
+.flow-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+a.flow-step:hover .flow-label {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.flow li.open {
+  color: var(--ink-2);
+}
 .flow li.done {
   color: var(--ink-2);
 }
@@ -234,6 +246,10 @@ mark {
   border-radius: 50%;
   border: 1.5px solid var(--ink-3);
 }
+.return {
+  grid-column: 3;
+  justify-self: end;
+}
 .status.live .status-dot {
   background: var(--ink);
   border-color: var(--ink);
@@ -263,6 +279,19 @@ mark {
   flex: 1 1 420px;
   min-width: 0;
   max-width: var(--column);
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.back-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .page-title {
   font-size: 30px;
@@ -2043,6 +2072,10 @@ button.quiz-dot {
     gap: 12px;
   }
   .topbar-inner:has(.flow) .status {
+    display: none;
+  }
+  /* Four steps and a full label don't fit; the step links lead forward too. */
+  .topbar-inner:has(.flow) .return {
     display: none;
   }
   .flow {
