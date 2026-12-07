@@ -14,10 +14,16 @@ export type Position = {
   slides: number[];
 };
 
+/** How central a question is to the uploaded material. */
+export type Importance = "core" | "important" | "side";
+
 export type Topic = {
   id: string;
   question: string;
   why: string; // why debating this helps learning
+  idea?: string; // the main idea it tests
+  importance?: Importance;
+  own?: boolean; // written by the student
   slides: number[];
   positions: Position[];
 };

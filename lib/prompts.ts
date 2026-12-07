@@ -1,6 +1,6 @@
 // System prompts for each agent role. Server-only.
 import type { AgentRequest, QuizResult, Slide, Speaker, SubjectType } from "./types";
-import { formatSlides, selectSlides } from "./retrieval";
+import { formatSlides, overviewSlides, selectSlides } from "./retrieval";
 import { BRAINSTORM_STEPS } from "./controller";
 import { DEBATE_WORDS } from "./debate";
 import type { ChatMessage } from "./openrouter";
@@ -128,15 +128,18 @@ Give 2–3 short sentences: what is accurate (with a slide citation), and what i
 }
 
 export function buildAnalyzeMessages(slides: Slide[], fileName: string, customQuestion?: string): ChatMessage[] {
-  const material = formatSlides(selectSlides(slides, customQuestion ?? "", [], 40));
+  const material = formatSlides(customQuestion ? selectSlides(slides, customQuestion, [], 40) : overviewSlides(slides));
   const schema = `{
   "course": "short course/subject name",
   "subjectType": "interpretive" | "fixed-answer",
+  "mainIdeas": ["the 3 to 6 main ideas of the whole material, most central first"],
   "topics": [
     {
+      "idea": "the main idea this question tests, 3 to 8 words",
+      "importance": "core" (the single most central idea) | "important" (another main idea) | "side" (a detail or example),
       "question": "a debatable question answerable from the material",
       "why": "one sentence: what the student learns by defending a position on this rather than re-reading",
-      "slides": [slide numbers that support it],
+      "slides": [every slide number about this idea],
       "positions": [
         { "name": "short label (a thinker, school, model, approach, design choice...)", "summary": "one-sentence stance on the question", "slides": [n] },
         { ... }
@@ -148,7 +151,9 @@ export function buildAnalyzeMessages(slides: Slide[], fileName: string, customQu
     {
       role: "system",
       content: `You are the Facilitator Agent (topic validator) in SIFU, a tool where students review course material alone by defending a position against two AI peers.
-Analyse the uploaded material and propose debate topics. This works for ANY subject:
+Analyse the uploaded material and propose debate topics.
+Work in this order. First list the main ideas of the WHOLE material: what its title, outline, section headings and most of its slides are about. Ignore logistics, references and one-off examples. Then write each question to test one of those main ideas. Never ask about a detail or a side remark while a main idea has no question: a student preparing for an exam should find these the most useful questions in the material.
+This works for ANY subject:
 - Interpretive subjects (philosophy, literature, history, ethics...): use genuinely contested questions; positions are thinkers, schools or interpretations from the material.
 - Fixed-answer subjects (CS, maths, physics, engineering, medicine...): never debate settled facts. Instead use trade-offs, design choices, competing models/explanations, or "when is approach X better than Y" questions; positions are approaches, models or methods from the material.
 Decide how many positions each topic genuinely has:
@@ -163,7 +168,7 @@ ${schema}`,
       content: `File: ${fileName}\n\n${
         customQuestion
           ? `The student wants to debate their own question: "${customQuestion}". Return exactly 1 topic for that question (rephrase only if needed to make it debatable).`
-          : "Return exactly 3 topics, ordered from most to least central to the material."
+          : "Return exactly 3 topics on 3 different main ideas. The first must be on the most central idea."
       }\n\nCOURSE MATERIAL\n${material}`,
     },
   ];

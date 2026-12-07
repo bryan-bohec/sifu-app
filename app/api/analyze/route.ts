@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import { buildAnalyzeMessages } from "@/lib/prompts";
 import { chatJSON, hasKey } from "@/lib/openrouter";
 import { BAD_BODY, readJSON } from "@/lib/http";
-import type { Slide, SubjectType, Topic } from "@/lib/types";
+import { rankTopics } from "@/lib/topics";
+import type { Slide, SubjectType } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 type Raw = {
   course?: string;
   subjectType?: SubjectType;
-  topics?: Partial<Topic>[];
+  topics?: unknown;
 };
 
 export async function POST(req: Request) {
@@ -19,22 +20,9 @@ export async function POST(req: Request) {
   try {
     const { slides, fileName, customQuestion } = body;
     const valid = new Set(slides.map((s) => s.n));
-    const clean = (ns: unknown) => (Array.isArray(ns) ? ns.map(Number).filter((n) => valid.has(n)) : []);
 
     const raw = await chatJSON<Raw>(buildAnalyzeMessages(slides, fileName, customQuestion), 2500);
-    const topics: Topic[] = (raw.topics ?? [])
-      .filter((t) => t.question && Array.isArray(t.positions) && t.positions.length >= 2)
-      .map((t, i) => ({
-        id: `t${Date.now().toString(36)}${i}`,
-        question: String(t.question),
-        why: String(t.why ?? ""),
-        slides: clean(t.slides),
-        positions: t.positions!.slice(0, 3).map((p) => ({
-          name: String(p.name),
-          summary: String(p.summary ?? ""),
-          slides: clean(p.slides),
-        })),
-      }));
+    const topics = rankTopics(raw.topics, valid).map((t) => (customQuestion ? { ...t, importance: undefined, own: true } : t));
     if (!topics.length) throw new Error("No usable topics returned");
     return NextResponse.json({
       course: raw.course ?? "",

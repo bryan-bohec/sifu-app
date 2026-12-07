@@ -883,6 +883,14 @@ mark {
   line-height: 1.3;
   font-weight: 600;
 }
+.rank {
+  margin-bottom: 6px;
+}
+.rank.top {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
 .topic-why {
   max-width: 64ch;
   margin-top: 6px;

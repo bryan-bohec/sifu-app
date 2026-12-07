@@ -83,13 +83,15 @@ export function SlideChip({ n }: { n: number }) {
   );
 }
 
-export function SlideChips({ slides }: { slides?: number[] }) {
+export function SlideChips({ slides, max = Infinity }: { slides?: number[]; max?: number }) {
   if (!slides?.length) return null;
+  const all = [...new Set(slides)];
   return (
     <>
-      {[...new Set(slides)].map((n) => (
+      {all.slice(0, max).map((n) => (
         <SlideChip key={n} n={n} />
       ))}
+      {all.length > max && ` and ${all.length - max} more`}
     </>
   );
 }
