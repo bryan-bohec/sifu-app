@@ -46,8 +46,8 @@ export function progress(route: string, stage: Stage): Step[] {
   });
 }
 
-/** Drops messages that were still being written when the tab closed; the page asks for them again. */
+/** Drops replies that were cut off or failed before the page was (re)opened; the page asks for them again. */
 export function settle<T extends Pick<Session, "brainstorm" | "debate" | "followup">>(s: T): T {
-  const kept = (ms: Msg[]) => ms.filter((m) => !m.pending);
+  const kept = (ms: Msg[]) => ms.filter((m) => !m.pending && !m.error);
   return { ...s, brainstorm: kept(s.brainstorm), debate: kept(s.debate), followup: kept(s.followup) };
 }

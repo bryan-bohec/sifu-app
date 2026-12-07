@@ -46,5 +46,7 @@ test("while looking back, the progress bar leads forward again", () => {
 test("settle drops messages that were still being written when the tab closed", () => {
   const m = (id, pending) => ({ id, speaker: "brainstorm", text: "", ...(pending ? { pending } : {}) });
   const s = settle({ brainstorm: [m("a"), m("b", true)], debate: [m("c", true)], followup: [m("d")] });
+  const failed = settle({ brainstorm: [], debate: [m("ok"), { ...m("cut"), error: "network error" }], followup: [] });
+  assert.deepEqual(failed.debate.map((x) => x.id), ["ok"], "a reply the reload cut off is asked for again");
   assert.deepEqual([s.brainstorm, s.debate, s.followup].map((l) => l.map((x) => x.id)), [["a"], [], ["d"]]);
 });
