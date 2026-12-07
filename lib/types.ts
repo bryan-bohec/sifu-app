@@ -24,11 +24,15 @@ export type Topic = {
 
 export type Speaker = "you" | "brainstorm" | "agentA" | "agentB" | "facilitator";
 
+/** How a debater takes the student's latest point. */
+export type Stance = "agree" | "partly" | "challenge";
+
 export type Msg = {
   id: string;
   speaker: Speaker;
   text: string;
   round?: number;
+  stance?: Stance;
   pending?: boolean;
   error?: string;
 };

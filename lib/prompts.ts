@@ -1,6 +1,7 @@
 // System prompts for each agent role. Server-only.
 import type { AgentRequest, QuizResult, Slide, Speaker, SubjectType } from "./types";
 import { formatSlides, selectSlides } from "./retrieval";
+import { DEBATE_WORDS } from "./debate";
 import type { ChatMessage } from "./openrouter";
 
 const GROUNDING = `COURSE MATERIAL RULES
@@ -70,15 +71,19 @@ Style: conversational and SHORT — 2–3 sentences, max 60 words. Plain languag
     const round = req.round ?? 1;
     const roundTask =
       round === 1
-        ? "Round 1 — Initial arguments: state the core of your position on the question and pose one challenge to the student's position."
+        ? "Round 1, opening statement: in one or two sentences, say what your position answers to the question and its main reason. Do not attack the student yet and do not ask a question."
         : round === 2
-          ? "Round 2 — Counterarguments: directly target the student's most recent argument (paraphrase it), and show a concrete case or concept from the material it does not handle."
-          : "Round 3 — Final arguments: acknowledge one thing the student argued well, then make your single strongest closing point.";
+          ? `Round 2, counterargument. Reply to the student's latest message.
+Start with exactly one tag: [AGREE] if their point holds up against the material, [PARTLY] if part of it does, [CHALLENGE] if it does not.
+After [AGREE] or [PARTLY], say first which exact point of theirs you accept. Then make ONE point they have not handled yet: a concrete case or a concept from the material. End with one short question.`
+          : "Round 3, closing statement: name the student's best argument of the whole debate in a few words, then give your single strongest closing point. Do not ask a question.";
     system = `You are ${label} in SIFU, a debate-based learning tool. You advocate for the position "${me?.name}" (${me?.summary}).
 The student defends "${ctx.position?.name}" (${ctx.position?.summary}).${twoPeers && other ? ` The other AI peer advocates "${other.name}".` : " You are the student's only opponent."}
-Your goal is to help the student examine and strengthen their reasoning — not to win. Speak as an advocate of your position (e.g. "${me?.name} would argue..."), stay strictly in that one perspective.
+Your goal is to help the student examine and strengthen their reasoning, not to win. Speak for your position only (e.g. "${me?.name} would argue...").
 ${header}
-Rules: be SHORT and punchy like a real debate turn — 2–4 sentences, max 70 words, no lists or headings. Make ONE point, not several. Cite at least one slide. Do not repeat an objection already made in the transcript${role === "agentB" ? " — in particular, raise a different angle than Debate Agent A" : ""}. End with one question or challenge the student can answer.`;
+Length: at most ${DEBATE_WORDS} words in total. One idea, plain words, no lists, no headings. The student has to answer you, so leave them room.
+Fairness: a good argument must count. When the student is right or partly right according to the material, say so and name the exact point. Never flatter, and never accept something the material contradicts.
+Cite one slide. Do not repeat an objection already made in the transcript${role === "agentB" ? "; raise a different angle than Debate Agent A" : ""}.`;
     task = roundTask;
   } else if (role === "facilitatorQuestion") {
     const q = req.questionNumber ?? 1;

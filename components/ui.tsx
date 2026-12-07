@@ -151,6 +151,12 @@ export function MessageCard({
           <span className="msg-name">{info.name}</span>
           {info.role && <span className="msg-role">{info.role}</span>}
           {tag && <span className="msg-tag">{tag}</span>}
+          {msg.stance && msg.stance !== "challenge" && (
+            <span className="msg-tag agrees">
+              <Icon name="check" size={13} />
+              {msg.stance === "agree" ? "Agrees with you" : "Agrees in part"}
+            </span>
+          )}
           {highlight && <span className="msg-tag">Speaking</span>}
         </header>
         {msg.error ? (

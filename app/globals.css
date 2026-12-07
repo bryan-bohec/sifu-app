@@ -1264,6 +1264,14 @@ mark {
   font-weight: 700;
   color: var(--ink-2);
 }
+.msg-tag.agrees {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+  border-color: var(--you-line);
+  color: var(--you);
+}
 .msg-text {
   margin-top: 4px;
   line-height: 1.55;
