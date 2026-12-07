@@ -8,6 +8,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { agentContext, useSession } from "@/lib/session";
 import { clean, useGuard } from "@/lib/useAgentRunner";
 import { postJSON } from "@/lib/client";
+import { furthest } from "@/lib/flow";
 import { DEMO_SUMMARY } from "@/lib/demo";
 import { quizResults, quizScore } from "@/lib/quiz";
 import type { EvidencePoint, Quiz, Rubric, Summary } from "@/lib/types";
@@ -124,7 +125,7 @@ export default function SummaryPage() {
             followup: clean(session.followup),
             quizResults: quizResults(session.quiz),
           });
-      update((s) => ({ ...s, summary, stage: s.stage === "done" ? "done" : "summary" }));
+      update((s) => ({ ...s, summary, stage: furthest(s.stage, "summary") }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "The feedback couldn't be written.");
     } finally {

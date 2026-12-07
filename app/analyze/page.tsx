@@ -8,6 +8,8 @@ import { agentContext, useSession } from "@/lib/session";
 import { useGuard } from "@/lib/useAgentRunner";
 import { takePendingFile } from "@/lib/pendingFile";
 import { postJSON } from "@/lib/client";
+import { saveFile } from "@/lib/files";
+import { readFile } from "@/lib/parse/read";
 import { DEMO_COURSE, DEMO_TOPICS } from "@/lib/demo";
 import type { Material, SubjectType, Topic } from "@/lib/types";
 
@@ -36,12 +38,9 @@ export default function AnalyzePage() {
         if (!material) {
           const file = takePendingFile();
           if (!file) throw new Error("The upload was interrupted. Go back and choose your file again.");
-          const form = new FormData();
-          form.append("file", file);
-          const res = await fetch("/api/parse", { method: "POST", body: form });
-          const j = await res.json();
-          if (!res.ok) throw new Error(j.error || "This file couldn't be read.");
-          material = j as Material;
+          const read = await readFile(file);
+          if (read.kind === "pdf") saveFile(session.id, file); // so cited pages can be shown as pictures
+          material = read;
           update((s) => ({ ...s, material }));
         }
         setPhase("analyzing");

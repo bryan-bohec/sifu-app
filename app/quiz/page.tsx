@@ -8,6 +8,7 @@ import { Icon } from "@/components/icons";
 import { agentContext, useSession } from "@/lib/session";
 import { clean, useGuard } from "@/lib/useAgentRunner";
 import { postJSON } from "@/lib/client";
+import { furthest } from "@/lib/flow";
 import { DEMO_QUIZ } from "@/lib/demo";
 import { checkAnswer, currentIndex, firstUnanswered, quizScore } from "@/lib/quiz";
 import type { QuizQuestion, Session } from "@/lib/types";
@@ -52,7 +53,7 @@ export default function QuizPage() {
       update((s) => ({
         ...s,
         quiz: { questions, answers: questions.map(() => null) },
-        stage: s.stage === "summary" || s.stage === "done" ? s.stage : "quiz",
+        stage: furthest(s.stage, "quiz"),
       }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "The quiz couldn't be written.");
@@ -64,7 +65,7 @@ export default function QuizPage() {
   useEffect(() => {
     if (!session || session.quiz || started.current) return;
     started.current = true;
-    if (session.stage === "followup") update((s) => ({ ...s, stage: "quiz" }));
+    update((s) => ({ ...s, stage: furthest(s.stage, "quiz") }));
     load();
   }, [session, load, update]);
 
@@ -76,7 +77,7 @@ export default function QuizPage() {
   const answeredSome = !!quiz && quizScore(quiz).answered > 0;
 
   const goFeedback = () => {
-    update((s) => ({ ...s, stage: s.stage === "done" ? "done" : "summary" }));
+    update((s) => ({ ...s, stage: furthest(s.stage, "summary") }));
     router.push("/summary");
   };
 

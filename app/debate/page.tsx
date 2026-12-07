@@ -17,7 +17,8 @@ import { VoiceComposer } from "@/components/VoiceComposer";
 import { Icon } from "@/components/icons";
 import { agentContext, newId, useSession } from "@/lib/session";
 import { clean, useAgentRunner, useGuard } from "@/lib/useAgentRunner";
-import { debateSchedule, MAX_STUDENT_CHARS, ROUND_NAMES } from "@/lib/controller";
+import { debateSchedule, isLegacyDebate, MAX_STUDENT_CHARS, ROUND_NAMES } from "@/lib/controller";
+import { furthest, isPast } from "@/lib/flow";
 import { useVoice } from "@/lib/voice";
 import { DEMO_DEBATE } from "@/lib/demo";
 import type { Speaker } from "@/lib/types";
@@ -30,21 +31,23 @@ export default function DebatePage() {
   const voice = useVoice();
   const { speak } = voice;
   const [confirming, setConfirming] = useState(false);
+  const [resuming, setResuming] = useState(false);
   const msgs = session?.debate ?? [];
   const scroller = useAutoScroll(msgs);
 
   const opponents = session?.opponents ?? [];
-  const schedule = debateSchedule(opponents.length);
+  const legacy = isLegacyDebate(msgs);
+  const schedule = debateSchedule(opponents.length, legacy);
   const voiceMode = session?.debateMode === "voice";
   const step = session?.debateStep ?? 0;
   const turn = schedule[step];
+  const past = !!session && isPast(session.stage, "debate"); // moved on: reread, don't replay
   const finished = !turn;
   const hasError = msgs.some((m) => m.error);
   const agentTurn = !!turn && turn.speaker !== "you";
 
   useEffect(() => {
-    if (!session || busy || !agentTurn || hasError) return;
-    if (session.stage !== "debate") update((s) => ({ ...s, stage: "debate" }));
+    if (!session || past || busy || !agentTurn || hasError) return;
     run({
       speaker: turn.speaker,
       round: turn.round,
@@ -59,7 +62,7 @@ export default function DebatePage() {
       demoText: DEMO_DEBATE[step],
       after: (s) => ({ ...s, debateStep: s.debateStep + 1 }),
     });
-  }, [session, busy, agentTurn, hasError, turn, step, run, update]);
+  }, [session, past, busy, agentTurn, hasError, turn, step, run]);
 
   // Voice mode: read each completed agent turn aloud, once. Messages that already
   // existed when the page opened (e.g. after a reload) are not replayed.
@@ -85,20 +88,26 @@ export default function DebatePage() {
 
   // After the final round the reflection opens automatically (once any speech has finished).
   useEffect(() => {
-    if (!finished || !session || voice.speaking) return;
+    if (!finished || past || !session || voice.speaking) return;
     const t = setTimeout(() => goReflect(), 1800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finished, voice.speaking]);
+  }, [finished, past, voice.speaking]);
 
   if (!session) return null;
   const round = (turn?.round ?? 3) as 1 | 2 | 3;
 
   function goReflect() {
     voice.stopSpeaking();
-    update((s) => ({ ...s, stage: "followup" }));
+    update((s) => ({ ...s, stage: furthest(s.stage, "followup") }));
     router.push("/followup");
   }
+
+  /** Pick up a debate that was ended early. What came after it was based on the shorter debate, so it goes. */
+  const resume = () => {
+    setResuming(false);
+    update((s) => ({ ...s, stage: "debate", followup: [], followupStep: 0, quiz: undefined, summary: undefined }));
+  };
 
   const send = (text: string) =>
     update((s) => ({
@@ -115,11 +124,15 @@ export default function DebatePage() {
     round === 1
       ? `state your opening argument for ${session.position!.name}.`
       : round === 2
-        ? "answer the challenge above."
+        ? msgs.some((m) => m.speaker === "you" && m.round === 2) || legacy
+          ? "answer the challenge above."
+          : "pick one point above that you disagree with, and answer it."
         : "give your final argument: keep, qualify or revise your position.";
   const instruction = voiceMode ? `Tap the mic and ${task}` : task[0].toUpperCase() + task.slice(1);
 
-  const cue: { who: "you" | "agent" | "none"; label: string; detail?: string } = finished
+  const cue: { who: "you" | "agent" | "none"; label: string; detail?: string } = past
+    ? { who: "none", label: finished ? "This debate is finished." : "You ended this debate early.", detail: "You can reread it here." }
+    : finished
     ? { who: "none", label: "The debate is over.", detail: "Opening your follow-up questions." }
     : hasError
       ? { who: "none", label: "A reply didn't arrive.", detail: "Use Try again on that message to continue." }
@@ -138,7 +151,12 @@ export default function DebatePage() {
   return (
     <main className="page chat-page" id="main">
       <PageHead question title={session.topic!.question}>
-        {finished ? (
+        {past && !finished && (
+          <button className="btn btn-quiet" onClick={() => setResuming(true)}>
+            Resume this debate
+          </button>
+        )}
+        {finished || past ? (
           <button className="btn btn-primary" onClick={goReflect}>
             Go to follow-up questions
           </button>
@@ -201,7 +219,7 @@ export default function DebatePage() {
 
         <div className="composer">
           <TurnIndicator who={cue.who} label={cue.label} detail={cue.detail} />
-          {finished ? null : voiceMode ? (
+          {finished || past ? null : voiceMode ? (
             <VoiceComposer
               voice={voice}
               disabled={inputDisabled}
@@ -220,6 +238,17 @@ export default function DebatePage() {
           )}
         </div>
       </div>
+
+      {resuming && (
+        <Confirm
+          title="Resume this debate?"
+          body="You'll continue where you stopped. Your follow-up answers, quiz and feedback will be cleared, because they were based on the shorter debate."
+          confirmLabel="Resume"
+          cancelLabel="Leave it"
+          onCancel={() => setResuming(false)}
+          onConfirm={resume}
+        />
+      )}
 
       {confirming && (
         <Confirm

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { newId, useSession } from "./session";
 import { streamAgent, streamScripted } from "./client";
+import { endCleanly, splitStance } from "./debate";
 import type { AgentRequest, Msg, Session, Speaker } from "./types";
 
 type ListKey = "brainstorm" | "debate" | "followup";
@@ -46,12 +47,13 @@ export function useAgentRunner(key: ListKey) {
         [key]: [...s[key], { id, speaker: opts.speaker, round: opts.round, text: "", pending: true }],
       }));
 
+      const debater = opts.speaker === "agentA" || opts.speaker === "agentB";
       let last = 0;
       const onDelta = (full: string) => {
         const now = Date.now();
         if (now - last > 50) {
           last = now;
-          setMsg(id, { text: full });
+          setMsg(id, debater ? splitStance(full) : { text: full });
         }
       };
 
@@ -60,12 +62,15 @@ export function useAgentRunner(key: ListKey) {
       const drop = () => update((s) => ({ ...s, [key]: s[key].filter((m) => m.id !== id) }));
 
       try {
-        const text = opts.request
+        const raw = opts.request
           ? await streamAgent(opts.request, onDelta, ac.signal)
           : await streamScripted(opts.demoText ?? "", onDelta, ac.signal);
         if (ac.signal.aborted) return drop();
+        const { stance, text } = debater ? splitStance(raw) : { stance: undefined, text: raw };
+        if (!text.trim()) throw new Error("The agent returned an empty reply.");
+        const done = { text: debater ? endCleanly(text) : text, stance, pending: false };
         update((s) => {
-          const next = { ...s, [key]: s[key].map((m) => (m.id === id ? { ...m, text, pending: false } : m)) };
+          const next = { ...s, [key]: s[key].map((m) => (m.id === id ? { ...m, ...done } : m)) };
           return opts.after ? opts.after(next) : next;
         });
       } catch (e) {

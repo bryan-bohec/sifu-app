@@ -2,13 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PageHead } from "@/components/ui";
+import { Confirm, PageHead } from "@/components/ui";
 import { SlideChips } from "@/components/Slides";
 import { Icon } from "@/components/icons";
 import { useSession } from "@/lib/session";
 import { useGuard } from "@/lib/useAgentRunner";
 import { postJSON } from "@/lib/client";
-import type { Topic } from "@/lib/types";
+import { furthest } from "@/lib/flow";
+import type { Importance, Topic } from "@/lib/types";
+
+const RANK_LABEL: Record<Importance, string> = {
+  core: "Most central",
+  important: "Also important",
+  side: "Side topic",
+};
 
 export default function TopicsPage() {
   const router = useRouter();
@@ -18,11 +25,14 @@ export default function TopicsPage() {
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   if (!session) return null;
   const topics = session.topics!;
   const current = selected ?? session.topic?.id ?? null;
   const tooShort = custom.trim().length < 8;
+  const total = session.material?.slides.length ?? 0;
+  const unit = session.material?.kind === "pdf" ? "pages" : "slides";
 
   const addCustom = async () => {
     const q = custom.trim();
@@ -46,20 +56,35 @@ export default function TopicsPage() {
     }
   };
 
+  const changing = !!session.topic && session.topic.id !== current;
   const choose = () => {
     const topic = topics.find((t) => t.id === current);
     if (!topic) return;
     const changed = session.topic?.id !== topic.id;
-    update((s) => ({
-      ...s,
-      topic,
-      stage: "brainstorm",
-      ...(changed
-        ? { brainstorm: [], debate: [], debateStep: 0, followup: [], followupStep: 0, position: undefined, opponents: undefined, reason: undefined, quiz: undefined, summary: undefined }
-        : {}),
-    }));
+    update((s) =>
+      changed
+        ? {
+            ...s,
+            topic,
+            stage: "brainstorm",
+            brainstorm: [],
+            draft: undefined,
+            position: undefined,
+            opponents: undefined,
+            reason: undefined,
+            debate: [],
+            debateStep: 0,
+            followup: [],
+            followupStep: 0,
+            quiz: undefined,
+            summary: undefined,
+          }
+        : { ...s, stage: furthest(s.stage, "brainstorm") },
+    );
     router.push("/brainstorm");
   };
+  // Only ask when switching would throw away something the student wrote.
+  const losesWork = changing && session.brainstorm.some((m) => m.speaker === "you");
 
   return (
     <main className="page" id="main">
@@ -68,8 +93,8 @@ export default function TopicsPage() {
           title="Pick a question to debate"
           sub={
             <>
-              Each one comes from <span className="file-name">{session.material?.fileName}</span> and has more than one
-              defensible answer.
+              Ranked by how central they are to <span className="file-name">{session.material?.fileName}</span>. Each has more
+              than one defensible answer.
             </>
           }
         />
@@ -89,6 +114,9 @@ export default function TopicsPage() {
               >
                 <span className="radio" aria-hidden />
                 <div className="option-body">
+                  {(t.own || t.importance) && (
+                    <span className={`tag rank${t.importance === "core" ? " top" : ""}`}>{t.own ? "Your question" : RANK_LABEL[t.importance!]}</span>
+                  )}
                   <p className="topic-q">{t.question}</p>
                   {t.why && (
                     <p className="topic-why">
@@ -97,6 +125,7 @@ export default function TopicsPage() {
                   )}
                   {(t.positions.length > 0 || t.slides.length > 0) && (
                     <div className="topic-meta" onClick={(e) => e.stopPropagation()}>
+                      {t.idea && <span>Main idea: {t.idea}</span>}
                       {t.positions.length > 0 && (
                         <span>
                           {t.positions.length} sides: {t.positions.map((p) => p.name).join(", ")}
@@ -104,7 +133,7 @@ export default function TopicsPage() {
                       )}
                       {t.slides.length > 0 && (
                         <span>
-                          Based on <SlideChips slides={t.slides} />
+                          Covers {t.slides.length} of {total} {unit}: <SlideChips slides={t.slides} max={4} />
                         </span>
                       )}
                     </div>
@@ -146,11 +175,22 @@ export default function TopicsPage() {
         </div>
 
         <div className="page-footer">
-          <button className="btn btn-primary" disabled={!current} onClick={choose}>
-            Debate this question
+          <button className="btn btn-primary" disabled={!current} onClick={() => (losesWork ? setConfirming(true) : choose())}>
+            {session.topic && !changing ? "Continue with this question" : "Debate this question"}
           </button>
         </div>
       </div>
+
+      {confirming && (
+        <Confirm
+          title="Switch to another question?"
+          body="This starts over: your brainstorm on the current question, and any debate, quiz and feedback, will be cleared."
+          confirmLabel="Switch question"
+          cancelLabel="Keep this one"
+          onCancel={() => setConfirming(false)}
+          onConfirm={choose}
+        />
+      )}
     </main>
   );
 }

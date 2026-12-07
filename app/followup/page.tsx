@@ -6,6 +6,7 @@ import { Composer, Confirm, MessageCard, PageHead, TurnIndicator, useAutoScroll 
 import { agentContext, newId, useSession } from "@/lib/session";
 import { clean, useAgentRunner, useGuard } from "@/lib/useAgentRunner";
 import { FOLLOWUP_SCHEDULE, MAX_STUDENT_CHARS } from "@/lib/controller";
+import { furthest, isPast } from "@/lib/flow";
 import { DEMO_FOLLOWUP } from "@/lib/demo";
 
 export default function FollowupPage() {
@@ -19,13 +20,13 @@ export default function FollowupPage() {
 
   const step = session?.followupStep ?? 0;
   const turn = FOLLOWUP_SCHEDULE[step];
+  const past = !!session && isPast(session.stage, "quiz"); // feedback is written: reread only
   const finished = !turn;
   const hasError = msgs.some((m) => m.error);
   const agentTurn = !!turn && turn.kind !== "answer";
 
   useEffect(() => {
-    if (!session || busy || !agentTurn || hasError) return;
-    if (session.stage !== "followup") update((s) => ({ ...s, stage: "followup" }));
+    if (!session || past || busy || !agentTurn || hasError) return;
     run({
       speaker: "facilitator",
       round: turn.q,
@@ -41,12 +42,12 @@ export default function FollowupPage() {
       demoText: DEMO_FOLLOWUP[step],
       after: (s) => ({ ...s, followupStep: s.followupStep + 1 }),
     });
-  }, [session, busy, agentTurn, hasError, turn, step, run, update]);
+  }, [session, past, busy, agentTurn, hasError, turn, step, run]);
 
   if (!session) return null;
 
   const goQuiz = () => {
-    update((s) => ({ ...s, stage: s.stage === "summary" || s.stage === "done" ? s.stage : "quiz" }));
+    update((s) => ({ ...s, stage: furthest(s.stage, "quiz") }));
     router.push("/quiz");
   };
 
@@ -57,7 +58,9 @@ export default function FollowupPage() {
       followupStep: s.followupStep + 1,
     }));
 
-  const cue: { who: "you" | "agent" | "none"; label: string; detail?: string } = finished
+  const cue: { who: "you" | "agent" | "none"; label: string; detail?: string } = past && !finished
+    ? { who: "none", label: "You skipped the rest of these questions." }
+    : finished
     ? { who: "none", label: "Both questions answered.", detail: "Next, a short quiz on the material." }
     : hasError
       ? { who: "none", label: "A reply didn't arrive.", detail: "Use Try again on that message to continue." }
@@ -80,10 +83,10 @@ export default function FollowupPage() {
         sub={`Two questions from the facilitator about your debate as ${session.position!.name}.`}
       >
         <button
-          className={`btn ${finished ? "btn-primary" : "btn-quiet"}`}
-          onClick={() => (finished ? goQuiz() : setConfirming(true))}
+          className={`btn ${finished || past ? "btn-primary" : "btn-quiet"}`}
+          onClick={() => (finished || past ? goQuiz() : setConfirming(true))}
         >
-          Take the quiz
+          {past ? "Go to the quiz" : "Take the quiz"}
         </button>
       </PageHead>
 
@@ -101,7 +104,7 @@ export default function FollowupPage() {
 
         <div className="composer">
           <TurnIndicator who={cue.who} label={cue.label} detail={cue.detail} />
-          {!finished && (
+          {!finished && !past && (
             <Composer
               disabled={agentTurn || busy || hasError}
               onSend={send}

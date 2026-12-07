@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { deleteFile } from "./files";
+import { settle } from "./flow";
 import type { AgentContext, Session, Stage } from "./types";
 
 const STORE_KEY = "sifu.sessions.v1";
@@ -78,8 +80,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       current = localStorage.getItem(CURRENT_KEY);
     } catch {}
     if (current && store[current]) {
-      sessionRef.current = store[current];
-      setSession(store[current]);
+      sessionRef.current = settle(store[current]);
+      setSession(sessionRef.current);
     }
     refreshHistory();
     setReady(true);
@@ -113,8 +115,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resume = useCallback((id: string) => {
-    const s = readStore()[id];
-    if (!s) return null;
+    const saved = readStore()[id];
+    if (!saved) return null;
+    const s = settle(saved);
     sessionRef.current = s;
     setSession(s);
     try {
@@ -126,6 +129,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const remove = useCallback((id: string) => {
     const store = readStore();
     delete store[id];
+    deleteFile(id);
     writeStore(store);
     refreshHistory();
   }, []);

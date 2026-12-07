@@ -14,21 +14,31 @@ export type Position = {
   slides: number[];
 };
 
+/** How central a question is to the uploaded material. */
+export type Importance = "core" | "important" | "side";
+
 export type Topic = {
   id: string;
   question: string;
   why: string; // why debating this helps learning
+  idea?: string; // the main idea it tests
+  importance?: Importance;
+  own?: boolean; // written by the student
   slides: number[];
   positions: Position[];
 };
 
 export type Speaker = "you" | "brainstorm" | "agentA" | "agentB" | "facilitator";
 
+/** How a debater takes the student's latest point. */
+export type Stance = "agree" | "partly" | "challenge";
+
 export type Msg = {
   id: string;
   speaker: Speaker;
   text: string;
   round?: number;
+  stance?: Stance;
   pending?: boolean;
   error?: string;
 };
@@ -79,6 +89,9 @@ export type QuizQuestion = {
 /** The post-debate quiz; answers[i] is the chosen option index, or null until checked. */
 export type Quiz = { questions: QuizQuestion[]; answers: (number | null)[] };
 
+/** The opening argument put together from what the student said while brainstorming. */
+export type Draft = { side?: string; text: string; tip?: string; from: number };
+
 /** What the feedback assessor sees of the quiz. */
 export type QuizResult = { prompt: string; chosen: string | null; correct: string; right: boolean };
 
@@ -96,6 +109,9 @@ export type Session = {
   position?: Position;
   opponents?: Position[]; // 1 or 2 AI opponents
   debateMode?: "chat" | "voice";
+  /** Drafted from the brainstorm; the student edits it into `reason`. */
+  draft?: Draft;
+  /** The student's opening argument, which starts the debate. */
   reason?: string;
   brainstorm: Msg[];
   debate: Msg[];

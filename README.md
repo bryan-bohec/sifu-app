@@ -27,8 +27,8 @@ npm test                     # Node's built-in test runner; needs Node 22.18 or 
 | `/` | 01 Upload material (also lists recent sessions) |
 | `/analyze` | 02 Analyzing material |
 | `/topics` | 03 Choose topic (or write your own question) |
-| `/brainstorm` | 04 Brainstorm discussion |
-| `/position` | 05 Choose position (plus a reason in your own words) |
+| `/brainstorm` | 04 Brainstorm: claim, evidence, objection, then a summary |
+| `/position` | 05 Choose position and edit the opening drafted from the brainstorm |
 | `/debate` | 06 Debate, three rounds |
 | `/followup` | 07 Follow-up questions |
 | `/quiz` | Quiz on the material (added after DP3) |
@@ -47,6 +47,18 @@ npm test                     # Node's built-in test runner; needs Node 22.18 or 
 | Not every question has 3 sides | The Analyzer decides per topic: 2 positions for two-sided questions (one-on-one debate, A → You each round) or 3 when the material really has three views (two opponents). |
 | Debate by chat or voice | Chosen on the position screen. Voice mode uses the browser's Web Speech API: agents speak with distinct voices, and the student talks into the mic. The transcript stays editable before sending. Works in Chrome, Edge and Safari, not Firefox. |
 | Works for any course | The Analyzer classifies the material as interpretive or fixed-answer. For fixed-answer subjects it debates trade-offs and competing approaches, never settled facts. |
+
+## How the DP4 feedback is addressed
+
+| Feedback | Implementation |
+|---|---|
+| Questions not always central; no priority shown | The analyzer lists the main ideas of the whole deck first, then writes one question per idea. Questions are ranked, labelled and show how many slides they cover. |
+| Students don't know when to end the brainstorm | Three visible steps (claim, evidence, objection), then the agent sums up and points to the next page. |
+| Writing the opening again is redundant | The brainstorm is drafted into an opening argument. The student edits it and it is posted as their first turn. |
+| No way back to an earlier stage | Back links, a clickable progress bar, and a button to return. An ended debate can be reread or resumed. |
+| Slide references shown as text | A cited PDF page opens as a picture. PowerPoint slides show their text laid out like a slide. |
+| Agents too verbose | At most 45 words per turn, one idea, and the student answers each challenge before the next. |
+| Agents challenge everything | Debaters judge each point against the material and say what they accept ("Agrees with you", "Agrees in part"). |
 
 ## Quiz
 
@@ -69,14 +81,17 @@ All tokens live at the top of `app/globals.css`; icons are inline SVGs in `compo
 
 ## Architecture
 
-- `lib/parse/`: PPTX parsing with JSZip (slide order from presentation.xml, plus speaker notes) and PDF parsing with unpdf (one page = one "slide").
+- `lib/parse/`: reads slides in the browser (`read.ts`), so files up to 20 MB work although the host caps uploads at 4.5 MB. PPTX uses JSZip (slide order from presentation.xml, plus speaker notes) and PDF uses unpdf (one page = one "slide"). `/api/parse` is a fallback for small files.
+- `lib/files.ts`, `lib/pageImage.ts`: keep the PDF in the student's browser (IndexedDB) and draw cited pages as pictures. Nothing is uploaded.
 - `lib/openrouter.ts`: OpenAI-compatible chat calls (SSE streaming and JSON mode).
 - `lib/prompts.ts`: one system prompt per role (Analyzer, Brainstorm, Debate A/B, Facilitator, Assessor).
-- `lib/retrieval.ts`: sends the whole deck when it is small; for large decks, picks slides by keyword overlap.
+- `lib/retrieval.ts`: sends the whole deck when it is small; for large decks, picks slides by keyword overlap. The analyzer always sees every slide, trimmed to fit.
+- `lib/topics.ts`: cleans and ranks the proposed questions. `lib/debate.ts`: the opening draft and the debaters' replies. `lib/flow.ts`: progress and going back.
 - `lib/controller.ts`: the deterministic turn schedule. The LLM never decides navigation.
 - `lib/quiz.ts`: validates and shuffles the model-written quiz, scores it, and tracks which question is on screen.
-  - Two opponents: Round 1 A → B → You, Round 2 A → You → B → You, Round 3 A → B → You.
-  - One opponent: Round 1 A → You, Round 2 A → You → A → You, Round 3 A → You.
+  - The student's opening, written on `/position`, is their first turn.
+  - Two opponents: Round 1 You, A, B. Round 2 You, A, You, B, You. Round 3 A, B, You.
+  - One opponent: Round 1 You, A. Round 2 You, A, You, A, You. Round 3 A, You.
 - `lib/voice.ts`: speech synthesis and recognition for voice mode.
 - `lib/session.tsx`: session state, persisted to localStorage.
-- `app/api/*`: `parse`, `analyze`, `agent` (streaming), `quiz`, `assess`, `status`.
+- `app/api/*`: `parse`, `analyze`, `agent` (streaming), `opening`, `quiz`, `assess`, `status`.
