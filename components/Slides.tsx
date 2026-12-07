@@ -2,6 +2,7 @@
 
 import { createContext, Fragment, useCallback, useContext, useEffect, useState } from "react";
 import { useSession } from "@/lib/session";
+import { usePageImage } from "@/lib/pageImage";
 import { Icon } from "./icons";
 
 type Ctx = { open: (n: number) => void; exists: (n: number) => boolean };
@@ -51,7 +52,7 @@ export function SlidesProvider({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <div className="drawer-body">
-              {slide?.text || <span className="muted">This {unit.toLowerCase()} has no text.</span>}
+              <SlideView key={current} n={current} text={slide?.text ?? ""} unit={unit} />
             </div>
             <div className="drawer-nav">
               <button className="btn btn-secondary btn-sm" disabled={current <= 1} onClick={() => setCurrent(current - 1)}>
@@ -67,6 +68,46 @@ export function SlidesProvider({ children }: { children: React.ReactNode }) {
         </>
       )}
     </SlidesContext.Provider>
+  );
+}
+
+/** The cited slide: a picture of the PDF page when this browser has the file, its text otherwise. */
+function SlideView({ n, text, unit }: { n: number; text: string; unit: string }) {
+  const { session } = useSession();
+  const kind = session?.material?.kind;
+  const src = usePageImage(session?.id, kind === "pdf" ? n : null);
+  if (src === undefined) return <div className="slide-wait" role="status" aria-label={`Loading ${unit.toLowerCase()} ${n}`} />;
+  if (src) {
+    return (
+      <>
+        {/* eslint-disable-next-line @next/next/no-img-element -- drawn in the browser, nothing to optimize */}
+        <img className="slide-image" src={src} alt={`${unit} ${n}${text ? `: ${text.slice(0, 120)}` : ""}`} />
+        {text && (
+          <details className="slide-text">
+            <summary>Show the text</summary>
+            <p>{text}</p>
+          </details>
+        )}
+      </>
+    );
+  }
+  const [body, notes] = text.split("\n[Speaker notes] ");
+  const [title, ...lines] = body.split("\n").filter((l) => l.trim());
+  return (
+    <>
+      <div className="slide-card">
+        {title ? <h3>{title}</h3> : <p className="muted">This {unit.toLowerCase()} has no text.</p>}
+        {lines.map((l, i) => (
+          <p key={i}>{l}</p>
+        ))}
+      </div>
+      {notes && (
+        <p className="slide-notes">
+          <b>Speaker notes:</b> {notes}
+        </p>
+      )}
+      {kind === "pptx" && <p className="slide-notes muted">To see your slides as pictures, upload them as a PDF.</p>}
+    </>
   );
 }
 

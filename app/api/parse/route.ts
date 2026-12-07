@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { parsePptx } from "@/lib/parse/pptx";
 import { parsePdf } from "@/lib/parse/pdf";
+import { noTextReason } from "@/lib/parse/check";
 
 export const runtime = "nodejs";
 const MAX_BYTES = 20 * 1024 * 1024;
 
+/** Fallback for browsers that can't read the file themselves (see lib/parse/read.ts). */
 export async function POST(req: Request) {
   try {
     const form = await req.formData();
@@ -20,18 +22,8 @@ export async function POST(req: Request) {
     else if (ext === "pdf") slides = await parsePdf(buf);
     else return NextResponse.json({ error: "Please upload a .pptx or .pdf file." }, { status: 415 });
 
-    const chars = slides.reduce((n, s) => n + s.text.length, 0);
-    if (!slides.length || chars < 80) {
-      return NextResponse.json(
-        {
-          error:
-            ext === "pdf"
-              ? "We couldn't find any text in this PDF. It may be a scanned document; try exporting the slides as .pptx or a text-based PDF."
-              : "We couldn't find any text in these slides. Make sure the slides contain text, not only images.",
-        },
-        { status: 422 },
-      );
-    }
+    const reason = noTextReason(ext, slides);
+    if (reason) return NextResponse.json({ error: reason }, { status: 422 });
     return NextResponse.json({ fileName: name, kind: ext, slides });
   } catch (e) {
     console.error(e);

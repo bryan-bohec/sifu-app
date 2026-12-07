@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { deleteFile } from "./files";
 import { settle } from "./flow";
 import type { AgentContext, Session, Stage } from "./types";
 
@@ -128,6 +129,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const remove = useCallback((id: string) => {
     const store = readStore();
     delete store[id];
+    deleteFile(id);
     writeStore(store);
     refreshHistory();
   }, []);

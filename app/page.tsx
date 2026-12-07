@@ -104,7 +104,7 @@ export default function UploadPage() {
               </span>
               <div className="dropzone-text">
                 <p className="dropzone-title">{file ? file.name : "Drop your lecture slides here"}</p>
-                <p className="dropzone-sub">{file ? `${formatSize(file.size)}, ready to read` : ".pptx or .pdf, up to 20 MB"}</p>
+                <p className="dropzone-sub">{file ? `${formatSize(file.size)}, ready to read` : ".pdf or .pptx, up to 20 MB"}</p>
               </div>
               <button className="btn btn-secondary" onClick={() => input.current?.click()}>
                 {file ? "Choose another file" : "Choose a file"}
