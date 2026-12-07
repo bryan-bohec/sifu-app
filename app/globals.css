@@ -944,6 +944,11 @@ mark {
   line-height: 1.2;
   font-weight: 600;
 }
+.closest {
+  border-color: var(--you-line);
+  background: var(--sheet);
+  color: var(--you);
+}
 .side-option-summary {
   font-size: 15px;
   color: var(--ink-2);
@@ -1349,6 +1354,19 @@ mark {
 }
 .turn-you .turn-detail {
   color: var(--ink);
+}
+
+/* Brainstorm finished: the cue and the way forward on one line */
+.ready {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.ready .turn {
+  margin-bottom: 0;
 }
 
 /* Message box: one panel with the text on top and the controls along the bottom. */

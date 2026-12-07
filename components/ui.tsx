@@ -394,6 +394,22 @@ export function RoundTracker({ schedule, step }: { schedule: Turn[]; step: numbe
   );
 }
 
+/** A short sequence of steps, in the same strip as the debate rounds. */
+export function StepTracker({ label, steps, done }: { label: string; steps: readonly string[]; done: number }) {
+  return (
+    <ol className="rounds" aria-label={label}>
+      {steps.map((s, i) => (
+        <li key={s} className={`round ${i < done ? "done" : i === done ? "current" : "todo"}`} aria-current={i === done ? "step" : undefined}>
+          <span className="round-num">
+            {i + 1}. {s}
+          </span>
+          {i < done && <Icon name="check" size={16} label="Done" />}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /* ---------- Confirm dialog ---------- */
 export function Confirm({
   title,

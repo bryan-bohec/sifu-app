@@ -3,41 +3,36 @@ import type { Speaker } from "./types";
 
 export type Turn = { speaker: Extract<Speaker, "agentA" | "agentB" | "you">; round: 1 | 2 | 3 };
 
-/** Two opponents. Round 1: A → B → you. Round 2: A → you → B → you. Round 3: A → B → you. */
-export const DEBATE_SCHEDULE_3: Turn[] = [
-  { speaker: "agentA", round: 1 },
-  { speaker: "agentB", round: 1 },
-  { speaker: "you", round: 1 },
-  { speaker: "agentA", round: 2 },
-  { speaker: "you", round: 2 },
-  { speaker: "agentB", round: 2 },
-  { speaker: "you", round: 2 },
-  { speaker: "agentA", round: 3 },
-  { speaker: "agentB", round: 3 },
-  { speaker: "you", round: 3 },
+const turns = (round: 1 | 2 | 3, ...speakers: Turn["speaker"][]): Turn[] => speakers.map((speaker) => ({ speaker, round }));
+
+/*
+ * Round 1 opens with the argument the student wrote before the debate, so nobody types it twice.
+ * In round 2 the student answers each challenge before the next one arrives.
+ */
+const TWO_OPPONENTS: Turn[] = [
+  ...turns(1, "you", "agentA", "agentB"),
+  ...turns(2, "you", "agentA", "you", "agentB", "you"),
+  ...turns(3, "agentA", "agentB", "you"),
+];
+const ONE_OPPONENT: Turn[] = [
+  ...turns(1, "you", "agentA"),
+  ...turns(2, "you", "agentA", "you", "agentA", "you"),
+  ...turns(3, "agentA", "you"),
 ];
 
-/** One opponent (two-sided question). Round 1: A → you. Round 2: A → you → A → you. Round 3: A → you. */
-export const DEBATE_SCHEDULE_2: Turn[] = [
-  { speaker: "agentA", round: 1 },
-  { speaker: "you", round: 1 },
-  { speaker: "agentA", round: 2 },
-  { speaker: "you", round: 2 },
-  { speaker: "agentA", round: 2 },
-  { speaker: "you", round: 2 },
-  { speaker: "agentA", round: 3 },
-  { speaker: "you", round: 3 },
+/* The order used until December 2026, kept so a debate saved half-way can still be finished. */
+const LEGACY_TWO: Turn[] = [
+  ...turns(1, "agentA", "agentB", "you"),
+  ...turns(2, "agentA", "you", "agentB", "you"),
+  ...turns(3, "agentA", "agentB", "you"),
 ];
+const LEGACY_ONE: Turn[] = [...turns(1, "agentA", "you"), ...turns(2, "agentA", "you", "agentA", "you"), ...turns(3, "agentA", "you")];
 
-export const debateSchedule = (opponents: number): Turn[] =>
-  opponents >= 2 ? DEBATE_SCHEDULE_3 : DEBATE_SCHEDULE_2;
+export const isLegacyDebate = (debate: { speaker: Speaker }[]) => debate.length > 0 && debate[0].speaker !== "you";
 
-/** Human-readable turn order per round, for the round stepper. */
-export function turnOrder(opponents: number, round: 1 | 2 | 3): string {
-  return debateSchedule(opponents)
-    .filter((t) => t.round === round)
-    .map((t) => (t.speaker === "you" ? "You" : t.speaker === "agentA" ? "A" : "B"))
-    .join(" → ");
+export function debateSchedule(opponents: number, legacy = false): Turn[] {
+  if (legacy) return opponents >= 2 ? LEGACY_TWO : LEGACY_ONE;
+  return opponents >= 2 ? TWO_OPPONENTS : ONE_OPPONENT;
 }
 
 export const ROUND_NAMES: Record<1 | 2 | 3, string> = {
@@ -58,5 +53,7 @@ export const FOLLOWUP_SCHEDULE: FollowupTurn[] = [
   { kind: "feedback", q: 2 },
 ];
 
-export const MAX_BRAINSTORM_TURNS = 12;
+/** What the brainstorm walks through, one student message each. After the last, the agent sums up. */
+export const BRAINSTORM_STEPS = ["Your claim", "Your evidence", "An objection"] as const;
+export const MAX_BRAINSTORM_TURNS = 6;
 export const MAX_STUDENT_CHARS = 1500;

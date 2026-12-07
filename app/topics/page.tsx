@@ -55,7 +55,7 @@ export default function TopicsPage() {
       topic,
       stage: "brainstorm",
       ...(changed
-        ? { brainstorm: [], debate: [], debateStep: 0, followup: [], followupStep: 0, position: undefined, opponents: undefined, reason: undefined, quiz: undefined, summary: undefined }
+        ? { brainstorm: [], debate: [], debateStep: 0, followup: [], followupStep: 0, position: undefined, opponents: undefined, draft: undefined, reason: undefined, quiz: undefined, summary: undefined }
         : {}),
     }));
     router.push("/brainstorm");

@@ -83,6 +83,9 @@ export type QuizQuestion = {
 /** The post-debate quiz; answers[i] is the chosen option index, or null until checked. */
 export type Quiz = { questions: QuizQuestion[]; answers: (number | null)[] };
 
+/** The opening argument put together from what the student said while brainstorming. */
+export type Draft = { side?: string; text: string; tip?: string; from: number };
+
 /** What the feedback assessor sees of the quiz. */
 export type QuizResult = { prompt: string; chosen: string | null; correct: string; right: boolean };
 
@@ -100,6 +103,9 @@ export type Session = {
   position?: Position;
   opponents?: Position[]; // 1 or 2 AI opponents
   debateMode?: "chat" | "voice";
+  /** Drafted from the brainstorm; the student edits it into `reason`. */
+  draft?: Draft;
+  /** The student's opening argument, which starts the debate. */
   reason?: string;
   brainstorm: Msg[];
   debate: Msg[];

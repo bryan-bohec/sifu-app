@@ -17,7 +17,7 @@ import { VoiceComposer } from "@/components/VoiceComposer";
 import { Icon } from "@/components/icons";
 import { agentContext, newId, useSession } from "@/lib/session";
 import { clean, useAgentRunner, useGuard } from "@/lib/useAgentRunner";
-import { debateSchedule, MAX_STUDENT_CHARS, ROUND_NAMES } from "@/lib/controller";
+import { debateSchedule, isLegacyDebate, MAX_STUDENT_CHARS, ROUND_NAMES } from "@/lib/controller";
 import { useVoice } from "@/lib/voice";
 import { DEMO_DEBATE } from "@/lib/demo";
 import type { Speaker } from "@/lib/types";
@@ -34,7 +34,8 @@ export default function DebatePage() {
   const scroller = useAutoScroll(msgs);
 
   const opponents = session?.opponents ?? [];
-  const schedule = debateSchedule(opponents.length);
+  const legacy = isLegacyDebate(msgs);
+  const schedule = debateSchedule(opponents.length, legacy);
   const voiceMode = session?.debateMode === "voice";
   const step = session?.debateStep ?? 0;
   const turn = schedule[step];
@@ -115,7 +116,9 @@ export default function DebatePage() {
     round === 1
       ? `state your opening argument for ${session.position!.name}.`
       : round === 2
-        ? "answer the challenge above."
+        ? msgs.some((m) => m.speaker === "you" && m.round === 2) || legacy
+          ? "answer the challenge above."
+          : "pick one point above that you disagree with, and answer it."
         : "give your final argument: keep, qualify or revise your position.";
   const instruction = voiceMode ? `Tap the mic and ${task}` : task[0].toUpperCase() + task.slice(1);
 

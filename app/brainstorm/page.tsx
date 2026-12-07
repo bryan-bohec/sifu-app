@@ -2,13 +2,13 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Composer, MessageCard, PageHead, TurnIndicator, useAutoScroll } from "@/components/ui";
+import { Composer, MessageCard, PageHead, StepTracker, TurnIndicator, useAutoScroll } from "@/components/ui";
 import { agentContext, newId, useSession } from "@/lib/session";
 import { clean, useAgentRunner, useGuard } from "@/lib/useAgentRunner";
-import { MAX_BRAINSTORM_TURNS, MAX_STUDENT_CHARS } from "@/lib/controller";
+import { BRAINSTORM_STEPS, MAX_BRAINSTORM_TURNS, MAX_STUDENT_CHARS } from "@/lib/controller";
 import { DEMO_BRAINSTORM } from "@/lib/demo";
 
-const DEMO_DONE = "That's the end of the scripted brainstorm. Click Choose my side to pick the position you will defend.";
+const DEMO_DONE = "That's the end of the scripted brainstorm. You're ready: choose your side.";
 
 export default function BrainstormPage() {
   const router = useRouter();
@@ -47,19 +47,29 @@ export default function BrainstormPage() {
     router.push("/position");
   };
 
+  const ready = !waiting && youCount >= BRAINSTORM_STEPS.length;
+  const prompts = [
+    "Say which answer you lean towards, and why.",
+    "Back it up with a slide, a reason or an example.",
+    "Answer the objection above.",
+  ];
+
   return (
     <main className="page chat-page" id="main">
       <PageHead
         question
         title={session.topic!.question}
-        sub="Think it through with the brainstorm agent. No sides yet: say what you believe and why."
+        sub="Three quick steps to build your argument. What you say here becomes your opening in the debate."
       >
-        <button className={`btn ${limitReached || youCount >= 2 ? "btn-primary" : "btn-secondary"}`} onClick={chooseSide}>
-          Choose my side
-        </button>
+        {!ready && (
+          <button className="btn btn-secondary" onClick={chooseSide}>
+            Choose my side now
+          </button>
+        )}
       </PageHead>
 
       <div className="chat-sheet">
+        <StepTracker label="Brainstorm steps" steps={BRAINSTORM_STEPS} done={youCount} />
         <div className="transcript" ref={scroller}>
           {msgs.map((m) => (
             <MessageCard key={m.id} msg={m} onRetry={() => retry(m.id)} />
@@ -67,25 +77,33 @@ export default function BrainstormPage() {
         </div>
 
         <div className="composer">
-          <TurnIndicator
-            who={waiting ? "agent" : limitReached ? "none" : "you"}
-            label={waiting ? "The brainstorm agent is answering" : limitReached ? "That's plenty of preparation." : "Your turn"}
-            detail={
-              waiting
-                ? undefined
-                : limitReached
-                  ? "Choose your side to start the debate."
-                  : "Share what you think and why. Choose your side whenever you're ready."
-            }
-          />
-          <Composer
-            disabled={waiting || limitReached}
-            onSend={send}
-            maxLength={MAX_STUDENT_CHARS}
-            placeholder="Write what you think"
-            waitingText={limitReached ? "Brainstorm finished" : "Wait for your turn"}
-            suggestion={session.demo ? DEMO_BRAINSTORM.you[youCount] : undefined}
-          />
+          {ready ? (
+            <div className="ready">
+              <TurnIndicator
+                who="you"
+                label="You're ready"
+                detail={limitReached ? "Choose your side to start the debate." : "Choose your side, or add something first."}
+              />
+              <button className="btn btn-primary" onClick={chooseSide}>
+                Choose my side
+              </button>
+            </div>
+          ) : (
+            <TurnIndicator
+              who={waiting ? "agent" : "you"}
+              label={waiting ? "The brainstorm agent is answering" : "Your turn"}
+              detail={waiting ? undefined : prompts[youCount]}
+            />
+          )}
+          {!(ready && limitReached) && (
+            <Composer
+              disabled={waiting}
+              onSend={send}
+              maxLength={MAX_STUDENT_CHARS}
+              placeholder={ready ? "Add something, if you like" : "Write what you think"}
+              suggestion={session.demo ? DEMO_BRAINSTORM.you[youCount] : undefined}
+            />
+          )}
         </div>
       </div>
     </main>

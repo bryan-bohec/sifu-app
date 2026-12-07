@@ -49,32 +49,38 @@ export const DEMO_TOPICS: Topic[] = [
 
 export const DEMO_COURSE = "Introduction to Philosophy — Happiness";
 
+/** Claim, evidence, objection, then the agent's summary. */
 export const DEMO_BRAINSTORM = {
   agent: [
-    "Let's explore three different interpretations of a good life. Aristotle emphasizes virtue and human flourishing [Slide 3]. Epicurus emphasizes tranquility and freedom from unnecessary suffering [Slide 5]. Confucius emphasizes moral character and harmonious relationships [Slide 7]. Which one is closest to what you think — and why?",
-    "Interesting! That is close to Epicurus' philosophy. He believed that simple pleasures, friendship, and freedom from fear contribute to a good life [Slide 6]. But consider Aristotle's perspective: can someone truly live well if they feel happy but don't develop good character? [Slide 3]",
-    "Good argument. You could defend Epicurus by explaining why contentment matters more than ambition or achievement. However, remember that Epicurus also valued wisdom and friendship, not just feeling happy [Slide 6].",
+    "Let's explore three different interpretations of a good life. Aristotle emphasizes virtue and human flourishing [Slide 3]. Epicurus emphasizes tranquility and freedom from unnecessary suffering [Slide 5]. Confucius emphasizes moral character and harmonious relationships [Slide 7]. Which one is closest to what you think, and why?",
+    "That is close to Epicurus, who said simple pleasures, friendship and freedom from fear make a good life [Slide 6]. What would you point to as evidence that this is enough?",
+    "Good, that fits his split between necessary and vain desires [Slide 6]. Aristotle would object: can someone live well if they feel happy but never develop their character [Slide 3]? How would you answer?",
+    "Here is where you stand: you think peace of mind makes a life good, because people who are content don't need anything extraordinary, and you answered Aristotle by treating contentment as a kind of wisdom. You're ready: choose your side.",
   ],
   you: [
     "I think happiness and peace of mind are the most important things.",
     "I think someone can live a good life without achieving something extraordinary, as long as they're content with what they have.",
+    "Knowing when you have enough takes character too. Always chasing more just creates stress.",
   ],
 };
 
-export const DEMO_REASON =
-  "A good life doesn't need extraordinary achievement: tranquility, friendship and limiting unnecessary desires are enough.";
+export const DEMO_OPENING =
+  "I think Epicurus offers a better foundation because a good life doesn't require constant achievement. Someone who lives simply, has close friends, and is free from unnecessary worries can have a fulfilling life.";
 
-/** Indexed by DEBATE_SCHEDULE step. */
+export const DEMO_DRAFT_TIP = "Name a slide that supports you, such as Epicurus' kinds of desire.";
+
+/** Indexed by the two-opponent debate schedule. */
 export const DEMO_DEBATE: string[] = [
-  "A good life is about more than simply feeling content. Aristotle believed that humans flourish by developing virtues such as courage, wisdom, and justice [Slide 3]. Wouldn't a life dedicated to becoming a better person be more fulfilling?",
-  "Confucius believed that a good life comes from cultivating moral character and maintaining meaningful relationships [Slide 7]. Can someone truly live well if they focus on their own peace of mind while neglecting others?",
-  "I think Epicurus offers a better foundation because a good life doesn't require constant achievement. Someone who lives simply, has close friends, and is free from unnecessary worries can have a fulfilling life.",
-  "But imagine someone who is perfectly content doing nothing to develop their abilities. Would you still consider that a good life? Aristotle would argue that flourishing requires actively exercising our potential [Slide 4].",
-  "Not everyone needs to maximize their potential to live well. Sometimes constantly trying to improve ourselves creates stress and dissatisfaction. I think knowing when we have enough is also a form of wisdom.",
-  "What about our responsibilities toward other people? Sometimes helping family or society requires personal sacrifices [Slide 7]. Should we avoid those responsibilities just because they disturb our peace?",
+  DEMO_OPENING,
+  "Aristotle would say a good life is more than feeling content. We flourish by developing virtues such as courage, wisdom and justice [Slide 3].",
+  "Confucius would say a good life grows out of moral character and the relationships we keep [Slide 7].",
+  "Aristotle makes life sound like constant self-improvement, and that creates stress and dissatisfaction. I think knowing when we have enough is also a form of wisdom.",
+  "[PARTLY] You're right that knowing when you have enough is wise. But imagine someone perfectly content who never uses their abilities [Slide 4]. Is that still a good life?",
+  "It can be. Not everyone needs to maximize their potential to live well, as long as they are at peace and treat others well.",
+  "[CHALLENGE] What about duties to others? Caring for family often costs us our peace [Slide 7]. Should we avoid those duties because they disturb us?",
   "No. Epicurus valued friendship and meaningful connections. I think helping people we care about contributes to a peaceful and fulfilling life, even when it involves temporary difficulties.",
-  "Contentment matters, but Aristotle would argue that a truly good life also requires excellent character and worthwhile activity [Slide 3]. Feeling satisfied alone doesn't guarantee that we're living well.",
-  "And Confucius would emphasize that our lives are connected to others [Slide 7]. A good life isn't just personal happiness, but also becoming someone who contributes positively to their relationships and community.",
+  "Your best point was that wisdom includes knowing when to stop. Still, feeling satisfied doesn't guarantee we are living well: that also takes excellent character and worthwhile activity [Slide 3].",
+  "You showed that friendship belongs in a peaceful life. I'd go further: a good life means becoming someone your family and community can rely on [Slide 7].",
   "I agree that virtue and relationships are important. But I believe Epicurus provides the most realistic approach because his philosophy teaches us to appreciate simple things, build friendships, and avoid unnecessary desires. A good life doesn't have to be extraordinary. It can be a peaceful life where we are content with what truly matters.",
 ];
 
